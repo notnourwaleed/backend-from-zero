@@ -153,11 +153,12 @@
     const note = h('div', { class: 'tm-note', hidden: true });
     st.append(box, note);
     const lines = $$('.tm-line', pre);
-    const typed = s.type === false ? 0 : typeLines(lines, Math.min(ctx.dur * 0.45, 5000), 200);
+    const typed = s.type === false ? 0 : typeLines(lines, Math.max(1200, Math.min(ctx.dur * 0.45, 6000)), 200);
     const steps = s.hl || [];
-    if (!steps.length) return;
-    const start = typed + 300;
-    const gap = Math.max(900, (ctx.dur * 0.92 - start) / steps.length);
+    if (!steps.length) { if (ctx.hold) ctx.hold(typed + 1200); return; }
+    const start = typed + 400;
+    const gap = Math.max(2400, (ctx.dur * 0.92 - start) / steps.length); // time to read each note
+    if (ctx.hold) ctx.hold(start + steps.length * gap);
     steps.forEach((stp, i) => ctx.after(start + i * gap, () => {
       const o = typeof stp === 'object' && !Array.isArray(stp) ? stp : { lines: stp };
       const ls = typeof o.lines === 'number' ? [o.lines] : (o.lines || []);
@@ -173,23 +174,24 @@
     const body = h('div', { class: 'tm-term-body' });
     st.append(h('div', { class: 'tm-term tm-rise' }, h('div', { class: 'tm-term-bar' }, h('i'), h('i'), h('i'), h('span', null, s.label || 'Terminal')), body));
     const prompt = s.prompt || 'PS C:\\Users\\you\\my-backend>';
-    let t = 300;
-    const cps = 28;
+    let t = 400;
+    const cps = 55; // calm typing speed
     (s.lines || []).forEach(line => {
       if (line.cmd !== undefined) {
         const typed = h('span', { class: 'tm-cmd' });
         const row = h('div', { class: 'tm-term-line' }, h('span', { class: 'tm-prompt' }, prompt + ' '), typed, h('span', { class: 'tm-caret' }));
         ctx.after(t, () => body.append(row));
         const text = line.cmd;
-        for (let i = 1; i <= text.length; i++) ctx.after(t + 150 + i * cps, () => { typed.textContent = text.slice(0, i); });
-        t += 150 + text.length * cps + 350;
+        for (let i = 1; i <= text.length; i++) ctx.after(t + 250 + i * cps, () => { typed.textContent = text.slice(0, i); });
+        t += 250 + text.length * cps + 600;
         ctx.after(t - 50, () => { const c = $('.tm-caret', row); if (c) c.remove(); });
       } else {
         const row = h('div', { class: 'tm-term-out ' + (line.tone || '') }, line.out);
         ctx.after(t, () => body.append(row));
-        t += line.wait || 260;
+        t += Math.max(700, (line.wait || 0) * 1.6) + Math.min(1600, line.out.length * 18); // time to read it
       }
     });
+    if (ctx.hold) ctx.hold(t + 800);
   };
 
   const TONE = { a: '#6A9BF2', g: '#3FBC7B', w: '#F2B33D', p: '#A88BF5', b: '#F07AA8', n: '#9BAAB4' };
@@ -226,8 +228,9 @@
     ctx.after(60, drawLines);
     ctx.after(700, drawLines);
     const moves = s.moves || [];
-    const start = 300 + s.nodes.length * 140 + 300;
-    const gap = Math.max(1200, (ctx.dur * 0.9 - start) / Math.max(1, moves.length));
+    const start = 300 + s.nodes.length * 140 + 400;
+    const gap = Math.max(2000, (ctx.dur * 0.9 - start) / Math.max(1, moves.length));
+    if (ctx.hold) ctx.hold(start + moves.length * gap + 300);
     moves.forEach((mv, i) => ctx.after(start + i * gap, () => {
       const a = nodes[mv.from], b = nodes[mv.to === undefined ? mv.from : mv.to];
       if (!a || !b) return;
@@ -267,27 +270,32 @@
     const box = h('div', { class: 'tm-screen-host' }, app);
     st.append(box);
     const ptr = pointer(box);
-    const span = (ctx.dur * 0.94 - 200) / reqs.length;
+    // each request gets at least enough time to type, send, and READ the answer
+    const need = reqs.map(r => 1400 + r.url.length * 40 + (r.body ? 2200 : 0) + 4200);
+    const stretch = Math.max(1, (ctx.dur * 0.94 - 200) / need.reduce((a, b) => a + b, 0));
+    const spans = need.map(n => n * stretch);
+    const starts = spans.map((_, k) => 200 + spans.slice(0, k).reduce((a, b) => a + b, 0));
+    if (ctx.hold) ctx.hold(starts[starts.length - 1] + spans[spans.length - 1]);
     reqs.forEach((r, k) => {
-      const t0 = 200 + k * span;
+      const t0 = starts[k], span = spans[k];
       ctx.after(t0, () => {
         method.textContent = r.method; method.className = 'tm-pm-method m-' + (METHOD_TONE[r.method] || 'g');
         url.textContent = ''; caret.hidden = false; resp.hidden = true; send.classList.remove('pressed');
         bodyWrap.hidden = !r.body; bodyCode.innerHTML = '';
         if (reqs.length > 1) counter.textContent = `Request ${k + 1} of ${reqs.length}`;
       });
-      const typeMs = Math.min(span * 0.3, r.url.length * 26);
+      const typeMs = Math.min(span * 0.3, r.url.length * 40);
       for (let i = 1; i <= r.url.length; i++) ctx.after(t0 + 100 + (i * typeMs) / r.url.length, () => { url.textContent = r.url.slice(0, i); });
       let t = t0 + 150 + typeMs;
       ctx.after(t, () => { caret.hidden = true; });
       if (r.body) {
         const n = r.body.split('\n').length;
-        const bMs = Math.min(span * 0.25, n * 450);
+        const bMs = Math.max(1600, Math.min(span * 0.25, n * 700));
         ctx.after(t, () => { bodyCode.innerHTML = splitHtmlLines(highlight(r.body, 'json')).map(l => `<div class="tm-line">${l || ' '}</div>`).join(''); typeLines($$('.tm-line', bodyCode), bMs, 0); });
         t += bMs + 200;
       }
-      const sendAt = Math.max(t + 250, t0 + span * 0.45);
-      ctx.after(sendAt - 700, () => ptr.move(send));
+      const sendAt = Math.max(t + 900, t0 + span * 0.4);
+      ctx.after(sendAt - 900, () => ptr.move(send));
       ctx.after(sendAt, () => { ptr.click(); send.classList.remove('pressed'); void send.offsetWidth; send.classList.add('pressed'); });
       ctx.after(sendAt + 550, () => {
         const code = parseInt(r.status, 10);
@@ -407,20 +415,24 @@
       tip.style.top = (r.bottom - b.top + 10) + 'px';
       tip.classList.remove('tm-pop'); void tip.offsetWidth; tip.classList.add('tm-pop');
       const mine = ++tipN;
-      ctx.after(2600, () => { if (mine === tipN) tip.hidden = true; });
+      ctx.after(3400, () => { if (mine === tipN) tip.hidden = true; });
     };
     let tipN = 0;
-    const BASE = { win: 500, point: 900, click: 1000, type: 0, key: 1300, show: 350, hide: 200, set: 300, append: 450, code: 900, hl: 1400, term: 0, cls: 300, wait: 600, tip: 1200 };
+    // calm, fixed pace: a demo is never squeezed to fit the voice — the lesson waits for it instead
+    const TYPE_MS = 110, TERM_MS = 70;
+    const BASE = { win: 900, point: 1300, click: 1700, type: 0, key: 2000, show: 600, hide: 300, set: 500, append: 700, code: 1800, hl: 2200, term: 0, cls: 500, uncls: 300, wait: 900, tip: 2000 };
     const cost = a => {
       const k = Object.keys(a).find(x => BASE[x] !== undefined);
-      if (a.type) return 300 + String(a.text || '').length * 60;
-      if (a.term) return 500 + String(a.term).length * 40 + (a.out ? 450 : 0);
-      if (a.ms) return a.ms;
-      return BASE[k] || 500;
+      if (a.type) return 500 + String(a.text || '').length * TYPE_MS;
+      if (a.term) return 800 + String(a.term).length * TERM_MS + (a.out ? 1100 : 0);
+      if (a.code !== undefined) return Math.max((a.ms || 0) * 1.3, Math.min(5000, String(a.code).length * 45) + 700);
+      if (a.ms) return a.ms * 1.3;
+      return BASE[k] || 700;
     };
     const steps = s.steps || [];
     const total = steps.reduce((x, a) => x + cost(a), 0);
-    const scale = Math.max(0.55, Math.min(1.7, (ctx.dur * 0.92) / Math.max(1, total)));
+    const scale = Math.max(1, Math.min(1.6, (ctx.dur * 0.92) / Math.max(1, total)));
+    if (ctx.hold) ctx.hold(total * scale + 900);
     let t = 0;
     steps.forEach(a => {
       const c = cost(a) * scale;
@@ -430,27 +442,27 @@
         if (a.click) {
           const el = T(a.click);
           ptr.move(el, a.fx, a.fy);
-          ctx.after(650 * scale, () => { ptr.click(); if (el) { el.classList.remove('tmv-pressed'); void el.offsetWidth; el.classList.add('tmv-pressed'); } if (a.say) tipAt(el, a.say); (a.then || []).forEach(run); });
+          ctx.after(900 * scale, () => { ptr.click(); if (el) { el.classList.remove('tmv-pressed'); void el.offsetWidth; el.classList.add('tmv-pressed'); } if (a.say) tipAt(el, a.say); (a.then || []).forEach(run); });
           return;
         }
         if (a.type) {
           const el = T(a.type); if (!el) return;
           const text = String(a.text); el.classList.add('tmv-typing');
-          for (let i = 1; i <= text.length; i++) ctx.after(i * 60 * scale, () => { el.textContent = text.slice(0, i); });
-          ctx.after((text.length * 60 + 200) * scale, () => el.classList.remove('tmv-typing'));
+          for (let i = 1; i <= text.length; i++) ctx.after(i * TYPE_MS * scale, () => { el.textContent = text.slice(0, i); });
+          ctx.after((text.length * TYPE_MS + 300) * scale, () => el.classList.remove('tmv-typing'));
         }
         if (a.term) {
           const el = T('term'); if (!el) return;
           const row = h('div', null, h('span', { class: 'tm-prompt' }, (s.prompt || 'PS C:\\Users\\you\\my-backend>') + ' '), h('span'));
           el.append(row);
           const out = row.lastChild, text = a.term;
-          for (let i = 1; i <= text.length; i++) ctx.after(i * 40 * scale, () => { out.textContent = text.slice(0, i); });
-          if (a.out) ctx.after((text.length * 40 + 350) * scale, () => [].concat(a.out).forEach(o => el.append(h('div', { class: 'tm-term-out ' + (a.tone || '') }, o))));
+          for (let i = 1; i <= text.length; i++) ctx.after(i * TERM_MS * scale, () => { out.textContent = text.slice(0, i); });
+          if (a.out) ctx.after((text.length * TERM_MS + 600) * scale, () => [].concat(a.out).forEach(o => el.append(h('div', { class: 'tm-term-out ' + (a.tone || '') }, o))));
         }
         if (a.key) {
           keycap.innerHTML = a.key.split('+').map(k => `<kbd>${esc(k.trim())}</kbd>`).join('<span>+</span>');
           keycap.hidden = false; keycap.classList.remove('tm-pop'); void keycap.offsetWidth; keycap.classList.add('tm-pop');
-          ctx.after(1000 * scale, () => { keycap.hidden = true; (a.then || []).forEach(run); });
+          ctx.after(1500 * scale, () => { keycap.hidden = true; (a.then || []).forEach(run); });
           return;
         }
         if (a.tip !== undefined) tipAt(T(a.tip), a.text);
@@ -466,7 +478,7 @@
       if (a.cls) { const el = T(a.cls); if (el) el.classList.add(a.add); }
       if (a.uncls) { const el = T(a.uncls); if (el) el.classList.remove(a.remove); }
       if (a.code !== undefined) {
-        const ed = T('editor'); if (ed) { ed.innerHTML = ''; const pre = codeBlock(a.code, a.lang); ed.append(pre); if (a.typed !== false) typeLines($$('.tm-line', pre), Math.min(2600, a.code.length * 22), 0); }
+        const ed = T('editor'); if (ed) { ed.innerHTML = ''; const pre = codeBlock(a.code, a.lang); ed.append(pre); if (a.typed !== false) typeLines($$('.tm-line', pre), Math.min(5000, a.code.length * 45), 0); }
       }
       if (a.hl) {
         const ed = T('editor'); if (!ed) return;
@@ -501,7 +513,8 @@
     const tb = $('tbody', table);
     const row = i => $(`tr[data-i="${i}"]`, tb);
     const ops = s.ops || [];
-    const gap = Math.max(800, (ctx.dur * 0.88 - t0) / Math.max(1, ops.length));
+    const gap = Math.max(2000, (ctx.dur * 0.88 - t0) / Math.max(1, ops.length));
+    if (ctx.hold) ctx.hold(t0 + ops.length * gap + 600);
     const say = (m) => { if (!m) return; msg.innerHTML = md(m); msg.classList.remove('tm-pop-in'); void msg.offsetWidth; msg.classList.add('tm-pop-in'); };
     ops.forEach((op, k) => ctx.after(t0 + k * gap, () => {
       if (op.walk) {
@@ -557,7 +570,8 @@
     st.append(resWrap);
     const pairs = s.pairs || [];
     const unmatched = s.unmatched || [];
-    const gap = Math.max(450, (ctx.dur * 0.55 - t0) / Math.max(1, pairs.length + unmatched.length));
+    const gap = Math.max(800, (ctx.dur * 0.55 - t0) / Math.max(1, pairs.length + unmatched.length));
+    if (ctx.hold) ctx.hold(t0 + (pairs.length + unmatched.length) * gap + 300 + (s.result ? s.result.rows.length * 450 + 1800 : 600));
     const pt = (tr, side) => {
       const g = grid.getBoundingClientRect(), r = tr.getBoundingClientRect();
       return { x: side === 'l' ? r.right - g.left : r.left - g.left, y: r.top - g.top + r.height / 2 };
@@ -584,7 +598,7 @@
         const res = miniTable(Object.assign({}, s.result, { rows: [] }));
         resWrap.append(h('div', { class: 'tm-join-arrow tm-pop' }, '↓ result'), h('div', { class: 'tm-table-wrap' }, res));
         const tb = $('tbody', res);
-        const g2 = Math.min(380, (ctx.dur * 0.95 - tR) / Math.max(1, s.result.rows.length));
+        const g2 = 450; // one result row at a time
         s.result.rows.forEach((r, i) => ctx.after(200 + i * g2, () => {
           const tr = rowEl(r, i); tr.classList.add('tm-row-new'); tb.append(tr);
           tr.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: REDUCE ? 'auto' : 'smooth' });
@@ -602,7 +616,9 @@
     const grid = h('div', { class: 'tm-cmp' });
     st.append(grid);
     ctx.after(200, () => { grid.append(a); a.classList.add('tm-rise'); typeLines($$('.tm-line', a), Math.min(1800, ctx.dur * 0.22), 0); });
-    ctx.after(Math.max(1600, ctx.dur * 0.45), () => { grid.append(b); b.classList.add('tm-rise'); typeLines($$('.tm-line', b), Math.min(1800, ctx.dur * 0.22), 0); });
+    const second = Math.max(4000, ctx.dur * 0.45);
+    if (ctx.hold) ctx.hold(second + 4000);
+    ctx.after(second, () => { grid.append(b); b.classList.add('tm-rise'); typeLines($$('.tm-line', b), Math.min(1800, ctx.dur * 0.22), 0); });
   };
 
   R.memory = (st, s, ctx) => {
@@ -611,7 +627,8 @@
     st.append(row, msg);
     const boxes = {};
     const ops = s.ops || [];
-    const gap = Math.max(900, (ctx.dur * 0.88) / Math.max(1, ops.length));
+    const gap = Math.max(1800, (ctx.dur * 0.88) / Math.max(1, ops.length));
+    if (ctx.hold) ctx.hold(250 + ops.length * gap + 600);
     const valEl = v => h('div', { class: 'tm-mem-val tm-drop' }, typeof v === 'string' ? `"${v}"` : String(v));
     ops.forEach((op, k) => ctx.after(250 + k * gap, () => {
       if (op.make) {
@@ -950,6 +967,13 @@
       this.counter.textContent = `${i + 1} / ${this.scenes.length}`;
       this.setProgress(0);
       const dur = rec ? (rec.d * 1000) / this.rate : estimateMs(sc.say, this.rate);
+      // move on only when BOTH the voice and the animation are finished
+      let pending = 0, spoke = false, moved = false;
+      const tryNext = () => {
+        if (moved || !spoke || pending > 0 || !this.playing || sc.practice) return;
+        moved = true;
+        this.after(sc.pause || 900, () => this.go(this.idx + 1));
+      };
       this.stage.innerHTML = '';
       this.stage.scrollTop = 0;
       this.stage.className = 'tm-stage';
@@ -969,16 +993,14 @@
           const holder = h('div', { class: 'tm-visual' });
           this.stage.append(holder);
           const fn = R[show.type];
-          try { if (fn) fn(holder, show, { dur, after: (ms, f) => this.after(ms, f) }); } catch (e) { console.error('teacher scene error', e); }
+          // hold(ms): "my animation needs this long" — the step won't move on before it's done
+          const hold = (ms) => { pending++; this.after(ms, () => { pending--; tryNext(); }); };
+          try { if (fn) fn(holder, show, { dur, after: (ms, f) => this.after(ms, f), hold }); } catch (e) { console.error('teacher scene error', e); }
         }
       }
       this.caption(sc.say);
       this.showTerms(sc.say);
-      this.speak(sc.say, rec, dur, () => {
-        if (!this.playing) return;
-        if (sc.practice) return; // practice: wait for the student (or Continue)
-        this.after(sc.pause || 650, () => this.go(this.idx + 1));
-      });
+      this.speak(sc.say, rec, dur, () => { spoke = true; tryNext(); });
     }
     setProgress(frac) {
       const n = this.scenes.length || 1;
