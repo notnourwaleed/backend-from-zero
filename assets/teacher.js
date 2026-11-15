@@ -655,6 +655,51 @@
     }));
   };
 
+  // what a student would type/copy from a step: terminal commands and real project files
+  function collectCopy(show) {
+    const out = [];
+    if (!show || show.copy === false) return out;
+    const cmd = c => { if (c && !out.some(o => o.kind === 'cmd' && o.text === c)) out.push({ kind: 'cmd', text: c }); };
+    if (show.type === 'terminal') (show.lines || []).forEach(l => { if (l.cmd !== undefined) cmd(l.cmd); });
+    if (show.type === 'screen') {
+      let file = 'code';
+      (show.steps || []).forEach(a => {
+        if (a.win && a.win.tab) file = a.win.tab;
+        if (a.set === 'tabname') file = a.text;
+        if (a.term) cmd(a.term);
+        if (a.code && a.code.trim()) { const prev = out.find(o => o.kind === 'code' && o.label === file); if (prev) prev.text = a.code; else out.push({ kind: 'code', label: file, text: a.code }); }
+      });
+    }
+    if (show.type === 'code' && show.file) out.push({ kind: 'code', label: show.file, text: show.code });
+    return out;
+  }
+  // can this code run in the browser on its own? (no local files, not a .env / SQL / terminal snippet)
+  function tryInfo(code, lang) {
+    if (!code || (lang && !/^(js|javascript)$/i.test(lang))) return null;
+    if (/require\(\s*['"]\.\.?\//.test(code)) return null;          // needs other project files
+    if (/^\s*[A-Z_]+=/m.test(code) && !/[;{}()]/.test(code)) return null; // a .env file
+    if (/\.\.\.|…/.test(code.replace(/\.\.\.\w/g, ''))) return null;  // a summary with "..."
+    const express = /require\(\s*['"]express['"]\s*\)/.test(code);
+    if (!express && !/console\.log/.test(code)) return null;       // nothing would be visible
+    return { file: express ? 'server.js' : 'main.js', express, db: /mysql2/.test(code) };
+  }
+  function collectTry(show) {
+    if (!show || show.tryit === false) return [];
+    const out = [];
+    if (show.type === 'code') { const i = tryInfo(show.code, show.lang); if (i) out.push({ label: show.file || 'this code', text: show.code, info: i }); }
+    if (show.type === 'screen') collectCopy(show).filter(c => c.kind === 'code').forEach(c => { const i = tryInfo(c.text); if (i) out.push({ label: c.label, text: c.text, info: i }); });
+    return out;
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => fallback());
+    return Promise.resolve(fallback());
+    function fallback() {
+      const ta = h('textarea', { style: { position: 'fixed', left: '-9999px' } }); ta.value = text; document.body.append(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* ignore */ }
+      ta.remove(); return ok;
+    }
+  }
+
   // a heading for scenes that don't have one: the first sentence (or its first part)
   function sceneTitle(sc) {
     const show = sc.show || {};
@@ -967,10 +1012,15 @@
       this.counter.textContent = `${i + 1} / ${this.scenes.length}`;
       this.setProgress(0);
       const dur = rec ? (rec.d * 1000) / this.rate : estimateMs(sc.say, this.rate);
-      // move on only when BOTH the voice and the animation are finished
+      // things to type/copy on your own computer → copy buttons, and the step waits for "Continue"
+      const copy = (sc.practice || sc.point || sc.copy === false) ? [] : collectCopy(sc.show);
+      const follow = !sc.practice && !sc.point && (sc.follow !== undefined ? sc.follow : copy.length > 0);
+      let copyBar = null;
+      // move on only when BOTH the voice and the animation are finished (and, for copy steps, when you press Continue)
       let pending = 0, spoke = false, moved = false;
       const tryNext = () => {
         if (moved || !spoke || pending > 0 || !this.playing || sc.practice) return;
+        if (follow) { if (copyBar) copyBar.classList.add('ready'); return; }
         moved = true;
         this.after(sc.pause || 900, () => this.go(this.idx + 1));
       };
@@ -996,11 +1046,82 @@
           // hold(ms): "my animation needs this long" — the step won't move on before it's done
           const hold = (ms) => { pending++; this.after(ms, () => { pending--; tryNext(); }); };
           try { if (fn) fn(holder, show, { dur, after: (ms, f) => this.after(ms, f), hold }); } catch (e) { console.error('teacher scene error', e); }
+          const tries = collectTry(show);
+          if (copy.length) { copyBar = this.copyBar(copy, follow, tries); this.stage.append(copyBar); }
+          else if (tries.length) this.stage.append(this.tryBar(tries));
         }
       }
       this.caption(sc.say);
       this.showTerms(sc.say);
       this.speak(sc.say, rec, dur, () => { spoke = true; tryNext(); });
+    }
+    // "Your turn on your computer": one copy button per command / file, and Continue
+    copyBar(items, follow, tries = []) {
+      const list = h('div', { class: 'tm-copy-list' });
+      items.forEach(it => {
+        const btn = h('button', { class: 'tm-copy-btn', title: 'Copy to clipboard' }, '📋 Copy');
+        const tr = it.kind === 'code' && tries.find(t => t.text === it.text);
+        const tryBtn = tr ? h('button', { class: 'tm-copy-btn tm-try-btn', title: 'Run this code right here', onclick: () => this.openTry(tr) }, '▶ Try it here') : null;
+        const row = h('div', { class: 'tm-copy-item ' + it.kind });
+        btn.addEventListener('click', () => copyText(it.text).then(ok => {
+          if (ok) {
+            btn.textContent = '✓ Copied'; btn.classList.add('done');
+            setTimeout(() => { btn.textContent = '📋 Copy'; btn.classList.remove('done'); }, 2200);
+          } else {
+            // the browser blocked the clipboard: show the text selected, so Ctrl + C works
+            let ta = row.nextElementSibling;
+            if (!ta || !ta.classList.contains('tm-copy-area')) {
+              ta = h('textarea', { class: 'tm-copy-area', readonly: true, rows: Math.min(14, it.text.split('\n').length + 1) });
+              ta.value = it.text; row.after(ta);
+            }
+            ta.focus(); ta.select();
+            btn.textContent = 'Press Ctrl + C';
+          }
+        }));
+        list.append(h('div', { class: 'tm-copy-item-wrap' }, row));
+        row.append(
+          it.kind === 'cmd'
+            ? h('code', { class: 'tm-copy-cmd' }, h('span', { class: 'tm-copy-prompt' }, '>'), it.text)
+            : h('span', { class: 'tm-copy-file' }, '📄 ', h('b', null, it.label || 'code'), h('small', null, ` · ${it.text.split('\n').length} line${it.text.split('\n').length > 1 ? 's' : ''}`)),
+          tryBtn, btn);
+      });
+      const head = h('div', { class: 'tm-copy-head' },
+        h('span', { class: 'tm-copy-title' }, '💻 Your turn on your computer'),
+        h('span', { class: 'tm-copy-sub' }, follow ? 'Copy it, run it, and press Continue when you\'re done.' : 'Want to try it? Copy it here.'),
+        follow ? h('button', { class: 'tm-cta small tm-copy-next', onclick: () => this.go(this.idx + 1) }, 'Continue →') : null);
+      return h('div', { class: 'tm-copybar tm-rise' + (follow ? ' follow' : '') }, head, list);
+    }
+    // small bar under example code: "▶ Try this code yourself"
+    tryBar(tries) {
+      return h('div', { class: 'tm-trybar tm-rise' },
+        h('span', null, '🧪 Want to play with it?'),
+        tries.map(t => h('button', { class: 'tm-copy-btn tm-try-btn', onclick: () => this.openTry(t) }, '▶ Try ' + (t.label === 'this code' ? 'this code' : t.label) + ' here')));
+    }
+    // open the code in a runnable box on top of the lesson (the lesson pauses)
+    openTry(t) {
+      this.termWasPlaying = this.playing;
+      if (this.playing) this.toggle();
+      if (this.termAudio) this.termAudio.pause();
+      this.modal.hidden = false;
+      this.modal.innerHTML = '';
+      const box = h('div', { class: 'runner', id: `try-${this.page.replace(/\W/g, '')}-${this.idx}-${t.info.file}`, 'data-entry': t.info.file });
+      if (t.info.express) box.setAttribute('data-express', '');
+      if (t.info.db) box.setAttribute('data-db', '');
+      const ta = h('textarea', { 'data-file': t.info.file });
+      ta.value = t.text;
+      box.append(ta);
+      if (t.info.express) {
+        const routes = [...t.text.matchAll(/app\.(get|post|put|delete)\(\s*['"]([^'"]+)['"]/g)].map(m => `${m[1].toUpperCase()} ${m[2].replace(/:(\w+)/g, '1')}`);
+        if (routes.length) { const s = document.createElement('script'); s.type = 'text/plain'; s.className = 'tries'; s.textContent = routes.join('\n'); box.append(s); }
+      }
+      const close = h('button', { class: 'tm-cta', onclick: () => this.closeTerm() }, 'Back to the lesson');
+      this.modal.append(h('div', { class: 'tm-modal-card tm-try-card tm-pop' },
+        h('div', { class: 'tm-wk' }, 'Try it here'),
+        h('h3', null, t.label === 'this code' ? 'Run it, change it, break it' : t.label),
+        h('p', { class: 'tm-try-hint' }, t.info.express ? 'Press ▶ Run to start the server, then send requests below.' : 'Press ▶ Run (or Ctrl + Enter). Change anything and run again.'),
+        box,
+        h('div', { class: 'tm-end-btns' }, close)));
+      try { if (window.BFZ_RUN) window.BFZ_RUN.runner(box); } catch (e) { console.error(e); }
     }
     setProgress(frac) {
       const n = this.scenes.length || 1;

@@ -22,6 +22,8 @@
     { file: 'course-project.html', num: 'P', title: 'The lecture project', desc: 'The exact project from the lectures, built file by file in its final form — no going back and forth.' },
     { file: '09-build-it.html', num: '9', title: 'Build it from zero', desc: 'Step-by-step plan to build the whole project yourself, plus a planner for your own topic.' },
     { file: '10-cheatsheet.html', num: '★', title: 'Cheat sheet & errors', desc: 'Copy-ready patterns and what every common error message means.' },
+    { file: 'playground.html', num: '▶', title: 'Playground', desc: 'Run any JavaScript, a whole Express server, or SQL right here — no files needed.' },
+    { file: 'game.html', num: '🎮', title: 'Code game', desc: 'Packet Bot: write JavaScript to drive a robot, then become the server and answer requests.' },
   ];
 
   const SQLJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/';
@@ -234,7 +236,7 @@
     const list = $('#chapter-cards');
     if (list) {
       CHAPTERS.slice(1).forEach(c => list.append(h('a', { class: 'card' + (store.get('done:' + c.file) ? ' done' : ''), href: c.file },
-        h('div', { class: 'c-num' }, c.num === '★' ? 'Reference' : c.num === 'P' ? 'Lecture project' : 'Chapter ' + c.num), h('div', { class: 'c-title' }, c.title), h('div', { class: 'c-desc' }, c.desc))));
+        h('div', { class: 'c-num' }, c.num === '★' ? 'Reference' : c.num === 'P' ? 'Lecture project' : c.num === '▶' ? 'Try anything' : c.num === '🎮' ? 'Game' : 'Chapter ' + c.num), h('div', { class: 'c-title' }, c.title), h('div', { class: 'c-desc' }, c.desc))));
     }
   }
 
@@ -1373,6 +1375,11 @@
     initBlanks();
     initChecklists();
     $$('.runner').forEach((b, i) => runners.push(new Runner(b, i)));
+    // let teacher mode build run boxes on the fly ("▶ Try it here")
+    window.BFZ_RUN = {
+      runner(box) { const r = new Runner(box, runners.length); runners.push(r); return r; },
+      sql(box) { const s = new SqlBox(box, sqlBoxes.length); sqlBoxes.push(s); return s; },
+    };
     $$('.sqlbox').forEach((b, i) => sqlBoxes.push(new SqlBox(b, i)));
     initPlanner();
     const anchor = $('main .lead') || $('main h1');
@@ -1381,7 +1388,7 @@
     if (SELFTEST) { selfTest(); return; }
     // Teacher mode is the main mode: show the lesson's start screen right away.
     // (Speech needs a click, so it starts when the student presses "Start lesson".)
-    const anchor2 = $('main .lead');
+    const anchor2 = (PAGE === 'playground.html' || PAGE === 'game.html') ? null : $('main .lead');
     if (anchor2) anchor2.after(h('div', { class: 'callout analogy teach-cta' },
       h('span', { class: 'label' }, '🎓 Teacher mode'),
       h('p', null, 'A voice explains this page step by step with animations, and waits for you at every practice. ',

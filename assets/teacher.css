@@ -326,6 +326,33 @@ body.tm-lock { overflow: hidden; }
   .tm-overlay.mini { padding: 0; }
   .tm-overlay.mini .tm-panel { border-radius: 16px 16px 0 0; }
 }
+/* ===================== "your turn on your computer" copy bar ===================== */
+.tm-copybar { width: min(980px, 100%); margin: 14px auto 4px; background: var(--tm-surface); border: 1px solid var(--tm-line); border-left: 4px solid var(--tm-accent); border-radius: 14px; padding: 10px 14px; }
+.tm-copy-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
+.tm-copy-title { font-weight: 800; font-family: var(--f-display); font-size: 1.02rem; }
+.tm-copy-sub { flex: 1; color: var(--tm-muted); font-size: .92rem; min-width: 180px; }
+.tm-copy-next { opacity: .55; }
+.tm-copybar.ready .tm-copy-next { opacity: 1; animation: tm-glow 1.4s ease-in-out infinite; }
+.tm-copybar.ready .tm-copy-sub::after { content: "  ← take your time, I'm waiting"; color: var(--tm-hl); font-weight: 700; }
+@keyframes tm-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tm-accent) 60%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
+.tm-copy-list { display: grid; gap: 6px; }
+.tm-copy-item { display: flex; align-items: center; gap: 10px; background: var(--code-bg); border: 1px solid var(--tm-line); border-radius: 10px; padding: 6px 6px 6px 12px; }
+.tm-copy-cmd { flex: 1; min-width: 0; font-family: var(--mono); font-size: .92rem; color: var(--tm-ink); background: none; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tm-copy-prompt { color: #6ea8fe; margin-right: 8px; user-select: none; }
+.tm-copy-file { flex: 1; font-size: .95rem; }
+.tm-copy-file small { color: var(--tm-muted); }
+.tm-copy-btn { flex: none; font: inherit; font-size: .85rem; font-weight: 700; border: 1px solid var(--tm-line); background: var(--tm-soft); color: var(--tm-ink); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.tm-copy-btn:hover { border-color: var(--tm-accent); }
+.tm-copy-btn.done { background: #12301F; color: #3FBC7B; border-color: #3FBC7B; }
+.tm-try-btn { border-color: var(--tm-accent); color: var(--tm-accent); }
+.tm-try-btn:hover { background: color-mix(in srgb, var(--tm-accent) 15%, var(--tm-soft)); }
+.tm-trybar { width: min(980px, 100%); margin: 12px auto 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; color: var(--tm-muted); font-weight: 700; }
+.tm-try-card { width: min(980px, 100%) !important; max-height: calc(100% - 20px); overflow: auto; }
+.tm-try-hint { font-size: 1rem !important; color: var(--tm-muted) !important; margin: 0 0 10px !important; }
+.tm-try-card .runner { margin: 0; text-align: left; }
+.tm-try-card .tm-end-btns { margin-top: 12px; }
+.tm-copy-area { display: block; width: 100%; margin-top: 6px; font-family: var(--mono); font-size: .88rem; background: var(--code-bg); color: var(--tm-ink); border: 1px solid var(--tm-accent); border-radius: 8px; padding: 8px 10px; resize: vertical; }
+
 /* ===================== app screens with a moving pointer ===================== */
 .tm-overlay [hidden] { display: none !important; }
 .tm-screen-host { position: relative; width: min(980px, 100%); margin: 0 auto; }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground · Backend from Zero</title>
+<meta name="description" content="Run JavaScript, a whole Express server, or SQL right in the browser — no files needed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('bfz-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-page="playground.html">
+<main>
+<div class="kicker">Try anything</div>
+<h1>Playground</h1>
+<p class="lead">Want to test a small idea? Write it here and press <strong>▶ Run</strong> — no new file, no terminal, no restarting a server. Your code is saved in this browser, so it's still here next time.</p>
+
+<div class="callout note"><span class="label">What runs here</span>
+<p>The same simulator as the exercises: plain JavaScript, an Express server you can send requests to, and real SQL on the practice database (users, trips, reviews). For your <em>real</em> project — <code>npm install</code>, your own MySQL, your own files — use VS Code on your computer.</p></div>
+
+<h2 id="js">JavaScript</h2>
+<p>Anything from Chapter 1: variables, arrays, functions, <code>console.log</code>… Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to run.</p>
+<div class="runner" id="pg-js">
+<textarea data-file="main.js">
+// Try anything! Change the code and press Run (or Ctrl + Enter).
+const trips = [
+  { destination: 'Paris', cost: 1200 },
+  { destination: 'Rome', cost: 950 },
+  { destination: 'Cairo', cost: 400 },
+];
+
+const cheap = trips.filter(t => t.cost < 1000);
+console.log(cheap);
+
+for (const t of trips) {
+  console.log(`${t.destination} costs ${t.cost}`);
+}
+</textarea>
+</div>
+
+<h2 id="express">Express server</h2>
+<p>A whole server in one box. Press <strong>▶ Run</strong> to start it, then send requests with the box underneath — like Postman. The database is the practice one: <code>USERS</code>, <code>TRIPS</code>, <code>REVIEWS</code> (it resets each time you press Run).</p>
+<div class="runner" id="pg-express" data-express data-db data-entry="server.js">
+<textarea data-file="server.js">
+const express = require('express');
+const mysql = require('mysql2/promise');
+
+const app = express();
+app.use(express.json());
+
+// the practice database (in the browser)
+const db = mysql.createPool({ host: 'localhost', user: 'root', password: 'secret', database: 'travel_db' });
+
+// Try changing these routes, or add your own!
+app.get('/trips', async (req, res) => {
+  const [trips] = await db.query('SELECT * FROM TRIPS');
+  res.status(200).json({ results: trips.length, data: trips });
+});
+
+app.get('/trips/:id', async (req, res) => {
+  const [trips] = await db.query('SELECT * FROM TRIPS WHERE ID = ?', [req.params.id]);
+  if (trips.length === 0) return res.status(404).json({ message: 'Trip not found' });
+  res.status(200).json({ data: trips[0] });
+});
+
+app.post('/echo', (req, res) => {
+  res.status(201).json({ youSent: req.body });
+});
+
+app.listen(5000, () => console.log('Server is running on port 5000'));
+</textarea>
+<script type="text/plain" class="tries">
+GET /trips
+GET /trips/3
+GET /trips/999
+POST /echo {"hello": "world"}
+</script>
+</div>
+
+<h2 id="sql">SQL</h2>
+<p>Run any SQL on the practice database. Try <code>SHOW TABLES;</code>, <code>DESCRIBE USERS;</code> or a JOIN from Chapter 8.</p>
+<div class="sqlbox" id="pg-sql">
+<textarea>
+SELECT t.DESTINATION, r.RATING, u.USERNAME
+FROM TRIPS AS t
+INNER JOIN REVIEWS AS r ON t.ID = r.TRIP_ID
+INNER JOIN USERS AS u ON r.USER_ID = u.ID;
+</textarea>
+</div>
+
+<div class="callout tip"><span class="label">Tip</span>
+<p>Made a mess? Press <strong>Reset code</strong> under a box to get the starting example back.</p></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
