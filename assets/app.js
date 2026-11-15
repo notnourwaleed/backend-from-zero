@@ -9,7 +9,7 @@
   'use strict';
 
   const CHAPTERS = [
-    { file: 'index.html', num: '', title: 'Start here', desc: '' },
+    { file: 'start.html', num: '', title: 'Start here', desc: '' },
     { file: '00-setup.html', num: '0', title: 'Set up your computer', desc: 'VS Code, the terminal, Node.js, npm, MySQL and Postman — from zero.' },
     { file: '01-javascript.html', num: '1', title: 'JavaScript you need', desc: 'Variables, if, objects, arrays, functions, destructuring. Only what backend uses.' },
     { file: '02-how-the-web-works.html', num: '2', title: 'How the web works', desc: 'Requests, responses, URLs, methods, status codes and JSON.' },
@@ -23,7 +23,7 @@
     { file: '09-build-it.html', num: '9', title: 'Build it from zero', desc: 'Step-by-step plan to build the whole project yourself, plus a planner for your own topic.' },
     { file: '10-cheatsheet.html', num: '★', title: 'Cheat sheet & errors', desc: 'Copy-ready patterns and what every common error message means.' },
     { file: 'playground.html', num: '▶', title: 'Playground', desc: 'Run any JavaScript, a whole Express server, or SQL right here — no files needed.' },
-    { file: 'game.html', num: '🎮', title: 'Code game', desc: 'Packet Bot: write JavaScript to drive a robot, then become the server and answer requests.' },
+    { file: 'game.html', num: '🎮', title: 'Code games', desc: 'Packet Bot: drive a robot with JavaScript. Card table: drag the right answer card onto the table.' },
   ];
 
   const SQLJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/';
@@ -223,6 +223,7 @@
       modeSwitch(),
       h('button', { class: 'icon-btn', title: 'Light / dark', 'aria-label': 'Switch light or dark theme', onclick: toggleTheme }, '◐'));
     const nav = h('nav', { class: 'sidebar', 'aria-label': 'Chapters' },
+      h('a', { class: 'side-home' + (PAGE === 'index.html' ? ' current' : ''), href: 'index.html' }, h('span', { class: 'num' }, h('span', null, '⌂')), h('span', null, 'Home')),
       h('ol', null, CHAPTERS.map(c => h('li', {
         class: (c.file === PAGE ? 'current ' : '') + (store.get('done:' + c.file) ? 'done' : ''), 'data-file': c.file,
       }, h('a', { href: c.file }, h('span', { class: 'num' }, h('span', null, c.num || '→')), h('span', null, c.title))))),
@@ -232,7 +233,7 @@
     layout.append(nav, main);
     document.body.prepend(top);
     document.body.append(h('div', { class: 'scrim', onclick: () => document.body.classList.remove('nav-open') }));
-    if (PAGE !== 'index.html') chapterFooter(main);
+    if (PAGE !== 'index.html' && PAGE !== 'start.html') chapterFooter(main);
     const list = $('#chapter-cards');
     if (list) {
       CHAPTERS.slice(1).forEach(c => list.append(h('a', { class: 'card' + (store.get('done:' + c.file) ? ' done' : ''), href: c.file },
@@ -1367,6 +1368,14 @@
 
   // =====================================================================
   //  init
+  function homePage() {
+    const lessons = CHAPTERS.filter(c => /^\d/.test(c.num) || c.file === 'start.html');
+    const started = lessons.some(c => store.get('done:' + c.file));
+    const next = lessons.find(c => !store.get('done:' + c.file));
+    const tile = $('#tile-lessons'), go = $('#lessons-go');
+    if (started && next && tile && go) { tile.href = next.file; go.textContent = 'Continue: ' + (next.num ? 'Chapter ' + next.num + ' · ' : '') + next.title + ' →'; }
+    else if (started && !next && go) go.textContent = 'All chapters done ✓ Review any time →';
+  }
   // =====================================================================
   function init() {
     buildLayout();
@@ -1386,6 +1395,8 @@
     if (anchor && $$('.exercise .runner, .exercise .sqlbox').length) anchor.after(h('p', { class: 'ex-progress', id: 'ex-progress' }));
     updateExProgress();
     if (SELFTEST) { selfTest(); return; }
+    // The home page is a menu (lessons, games, playground…): no lesson starts here.
+    if (PAGE === 'index.html') { homePage(); return; }
     // Teacher mode is the main mode: show the lesson's start screen right away.
     // (Speech needs a click, so it starts when the student presses "Start lesson".)
     const anchor2 = (PAGE === 'playground.html' || PAGE === 'game.html') ? null : $('main .lead');

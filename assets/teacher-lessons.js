@@ -11,7 +11,7 @@
 window.BFZ_LESSONS = {
 
   /* ------------------------------------------------------------ HOME */
-  'index.html': [
+  'start.html': [
     { say: "Hi! I'm your teacher. I'll explain everything step by step, with pictures and animations. You can pause me with the space bar, or go back a step any time.",
       show: { type: 'title', emoji: '👋', title: 'Welcome to Backend from Zero', sub: 'Node.js · Express · MySQL — one small step at a time' } },
     { say: "First, what is a backend? Think of a restaurant. A customer orders. The waiter takes the order to the right cook. The cook takes ingredients from the fridge. Then the food goes back to the customer.",

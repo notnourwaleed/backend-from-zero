@@ -556,3 +556,20 @@ body.mc-lock { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .mc-overlay, .mc-overlay * { animation: none !important; }
 }
+
+/* ---------- home page (menu) ---------- */
+.home-hero h1 { margin-bottom: 6px; }
+.home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 22px 0 10px; }
+.home-tile { display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s, box-shadow .15s; }
+.home-tile:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0,0,0,.08); text-decoration: none; }
+.home-tile.big { grid-column: 1 / -1; padding: 24px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.ht-icon { font-size: 26px; line-height: 1; }
+.home-tile.big .ht-icon { font-size: 34px; }
+.ht-title { font-weight: 700; font-size: 18px; }
+.home-tile.big .ht-title { font-size: 24px; }
+.ht-desc { color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.ht-go { margin-top: 8px; align-self: flex-start; background: var(--accent); color: var(--accent-text); font-weight: 700; padding: 8px 14px; border-radius: 9px; font-size: 15px; }
+@media (max-width: 640px) { .home-tiles { grid-template-columns: minmax(0, 1fr); } }
+.side-home { display: flex; align-items: baseline; font-size: 15px; gap: 10px; padding: 6px 10px; margin: 0 0 6px; border-radius: 8px; color: inherit; text-decoration: none; font-weight: 600; }
+.side-home:hover { background: var(--surface-2); text-decoration: none; }
+.side-home.current { background: var(--accent-weak); color: var(--accent); }

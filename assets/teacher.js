@@ -53,7 +53,7 @@
   // same hash as tts/record.py: recordings are only used when the text still matches
   const textHash = t => { let x = 5381; for (let i = 0; i < t.length; i++) x = (Math.imul(x, 33) ^ t.charCodeAt(i)) >>> 0; return x.toString(16); };
   const ACCENT = {
-    'index.html': '#F08B3E', '00-setup.html': '#F08B3E', '01-javascript.html': '#3FBC7B', '02-how-the-web-works.html': '#6A9BF2',
+    'start.html': '#F08B3E', '00-setup.html': '#F08B3E', '01-javascript.html': '#3FBC7B', '02-how-the-web-works.html': '#6A9BF2',
     '03-first-server.html': '#A88BF5', '04-routes-controllers.html': '#F07AA8', '05-async-mysql.html': '#F2B33D', '06-sql.html': '#3DC6D2',
     '07-security.html': '#A6C94A', '08-joins-cookies.html': '#F08B3E', 'course-project.html': '#6A9BF2', '09-build-it.html': '#3FBC7B', '10-cheatsheet.html': '#A88BF5',
   };

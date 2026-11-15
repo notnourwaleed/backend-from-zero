@@ -22,8 +22,8 @@
     return e;
   }
   const store = {
-    get(k, d) { try { const v = localStorage.getItem('bfz:game:' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('bfz:game:' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+    get(k, d) { try { const v = localStorage.getItem('bfz:game2:' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('bfz:game2:' + k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
   };
   const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
@@ -71,72 +71,147 @@
   const LEVELS = [
     {
       id: 1, title: 'Power on', concept: 'Calling a function',
-      story: 'The robot needs to reach the server 🖥️. Each `move(\'right\')` moves it one square.',
+      story: 'Get the robot to the server 🖥️. Each `move(\'right\')` moves it one square.',
       map: ['#######', '#R...S#', '#######'], goal: 'reach', lines: 4,
+      learn: {
+        title: 'Calling a function',
+        text: '`move(\'right\')` is a **function call**. The robot comes with a function called `move` — writing its name with brackets **runs** it. The value inside the brackets, `\'right\'`, is an **argument**: extra information for the function. It is text (a *string*), so it needs quotes.',
+        anatomy: [['move', 'function name'], ['(', 'run it…'], ["'right'", 'argument (a string)'], [')', '…with this'], [';', 'end of the line']],
+        real: "console.log('hello');             // Node gives you this function\nres.json({ message: 'hi' });       // Express gives you this one\ndb.query('SELECT * FROM TRIPS');   // and mysql2 this one",
+        realNote: 'Same shape every time: name, brackets, argument. Your server is mostly calling functions other people wrote.',
+      },
       starter: "// Get the robot to the server.\nmove('right');\n",
       solution: "move('right');\nmove('right');\nmove('right');\nmove('right');",
-      hint: 'There are 4 squares between the robot and the server. Write `move(\'right\');` 4 times — one per line.',
+      hint: 'There are 4 squares between the robot and the server. Call `move(\'right\');` 4 times — one call per line.',
     },
     {
-      id: 2, title: 'First delivery', concept: 'Calling functions in order',
+      id: 2, title: 'Turning corners', concept: 'Arguments',
+      story: 'This time the path turns. Use the **same function** with a different argument: `\'down\'`, `\'up\'` or `\'left\'`.',
+      map: ['########', '#R..####', '###.####', '###...S#', '########'], goal: 'reach', lines: 7,
+      learn: {
+        title: 'Same function, different argument',
+        text: '`move(\'right\')` and `move(\'down\')` call the **same** function. Only the argument changes — and the function does something different with it.',
+        real: "res.status(200)   // same function…\nres.status(404)   // …different argument, different result",
+      },
+      starter: "move('right');\nmove('right');\n// now go down…\n",
+      solution: "move('right');\nmove('right');\nmove('down');\nmove('down');\nmove('right');\nmove('right');\nmove('right');",
+      hint: 'Right 2, down 2, right 3.',
+    },
+    {
+      id: 3, title: 'First delivery', concept: 'Functions without arguments',
       story: 'Pick up the packet 📦 with `pick()`, carry it to the server, and `drop()` it there.',
-      map: ['########', '#R.p..S#', '########'], goal: 'deliver', lines: 8,
+      map: ['########', '#R.p..S#', '########'], goal: 'deliver', lines: 7,
+      learn: {
+        title: 'No argument? Still brackets!',
+        text: '`pick()` and `drop()` don\'t need any extra information — but you still write the brackets. The brackets are what **runs** the function. `pick` on its own does nothing.',
+        real: "const app = express();      // no argument, still ()\napp.use(express.json());   // express.json() runs → gives back middleware",
+      },
       starter: "move('right');\nmove('right');\npick();\n// now carry it to the server and drop() it\n",
       solution: "move('right');\nmove('right');\npick();\nmove('right');\nmove('right');\nmove('right');\ndrop();",
       hint: 'After `pick()`, the server is 3 squares further right. Then call `drop();`.',
     },
     {
-      id: 3, title: 'Turning corners', concept: 'Directions',
-      story: '`move()` also takes `\'down\'`, `\'up\'` and `\'left\'`. Grab the packet on the way.',
-      map: ['########', '#R..####', '###.####', '###.p.S#', '########'], goal: 'deliver', lines: 10,
-      starter: "move('right');\n",
-      solution: "move('right');\nmove('right');\nmove('down');\nmove('down');\nmove('right');\npick();\nmove('right');\nmove('right');\ndrop();",
-      hint: 'Right 2, down 2, right 1 (pick), right 2 (drop).',
+      id: 4, title: 'Three packets', concept: 'Writing your own function', mustUse: /\bfunction\s+\w+\s*\(|=>/, mustText: 'your own function',
+      story: 'Three packets, and every time it\'s the same steps: right, right, pick. Write **your own function** called `grab` that does those steps — then call it three times.',
+      map: ['###########', '#R.p.p.p.S#', '###########'], goal: 'deliver', lines: 11,
+      learn: {
+        title: 'Writing your own function',
+        text: '`function grab() { … }` **writes** a function: it stores the steps under the name `grab`. Nothing happens yet! The steps only run when you **call** it: `grab();`. Write once, use as many times as you want.',
+        real: "function retrieveAllUsers(req, res) {   // YOU write the function…\n  res.json(users);\n}\napp.get('/users', retrieveAllUsers);     // …and Express calls it",
+        realNote: 'Every controller in your project is a function you write and Express calls.',
+      },
+      starter: "function grab() {\n  move('right');\n  // what are the other two steps?\n}\n\ngrab();\n",
+      solution: "function grab() {\n  move('right');\n  move('right');\n  pick();\n}\n\ngrab();\ngrab();\ngrab();\nmove('right');\nmove('right');\ndrop();",
+      hint: 'Inside `grab`: `move(\'right\'); move(\'right\'); pick();`. Call `grab();` 3 times, then 2 more moves and `drop();`.',
     },
     {
-      id: 4, title: 'The long corridor', concept: 'for loops', mustUse: /\bfor\s*\(/, mustText: 'a `for` loop',
-      story: 'Ten steps to the server. You *could* write move ten times… or use a `for` loop to repeat one line.',
+      id: 5, title: 'Snake path', concept: 'Parameters', mustUse: /\bfunction\s+\w+\s*\(\s*\w+\s*\)|\(\s*\w+\s*\)\s*=>/, mustText: 'a function with a parameter',
+      story: 'The path always goes **two squares** at a time — but in different directions. Write `walk2(dir)`: a function that moves twice in whatever direction you give it.',
+      map: ['#########', '#R..#..S#', '###.#.###', '###...###', '#########'], goal: 'reach', lines: 9,
+      learn: {
+        title: 'Parameters',
+        text: 'A **parameter** is a name you put in the brackets when you write a function: `function walk2(dir)`. When you call `walk2(\'down\')`, inside the function `dir` becomes `\'down\'`. So you can pass `dir` on to `move(dir)`.',
+        anatomy: [['function', 'keyword'], ['walk2', 'its name'], ['(dir)', 'parameter'], ['{ … }', 'the steps']],
+        real: "const retrieveUserById = (req, res) => {\n  // req and res are parameters —\n  // Express passes the request and response in\n};",
+      },
+      starter: "function walk2(dir) {\n  move(dir);\n  // one more…\n}\n\nwalk2('right');\n",
+      solution: "function walk2(dir) {\n  move(dir);\n  move(dir);\n}\n\nwalk2('right');\nwalk2('down');\nwalk2('right');\nwalk2('up');\nwalk2('right');",
+      hint: 'Inside: `move(dir);` twice. The path is: right, down, right, up, right — two squares each.',
+    },
+    {
+      id: 6, title: 'The long corridor', concept: 'for loops', mustUse: /\bfor\s*\(/, mustText: 'a `for` loop',
+      story: 'Ten steps to the server. Instead of ten calls, use a `for` loop to repeat one line.',
       map: corridor(9, '.........'), goal: 'reach', lines: 3,
+      learn: {
+        title: 'Repeating with a for loop',
+        text: '`for (let i = 0; i < 10; i++) { … }` runs the code inside again and again: `i` starts at 0, the loop keeps going while `i < 10`, and `i++` adds 1 each round — so 10 rounds.',
+        real: "for (let i = 0; i < users.length; i++) {\n  if (users[i].id === id) return users[i];\n}",
+      },
       starter: "// Change the number so the loop repeats the right amount of times.\nfor (let i = 0; i < 3; i++) {\n  move('right');\n}\n",
       solution: "for (let i = 0; i < 10; i++) {\n  move('right');\n}",
       hint: 'Count the squares the robot has to move, including the server square. The loop runs as long as `i < number`.',
     },
     {
-      id: 5, title: 'Down the stairs', concept: 'Functions', mustUse: /\bfunction\b|=>/, mustText: 'your own function',
-      story: 'The stairs repeat the same two moves. Put them in your own function, then call it again and again.',
-      map: ['#######', '#R.####', '##..###', '###..##', '####.S#', '#######'], goal: 'reach', lines: 9,
-      starter: "function stepDown() {\n  move('right');\n  // what comes next?\n}\n\nstepDown();\n",
-      solution: "function stepDown() {\n  move('right');\n  move('down');\n}\n\nstepDown();\nstepDown();\nstepDown();\nmove('right');",
-      hint: 'One stair = `move(\'right\')` then `move(\'down\')`. There are 3 stairs, then one last step right.',
+      id: 7, title: 'Build your own move', concept: 'Function + loop + 2 parameters', mustUse: /\bfunction\s+\w+\s*\(\s*\w+\s*,\s*\w+\s*\)|\(\s*\w+\s*,\s*\w+\s*\)\s*=>/, mustText: 'a function with two parameters',
+      story: 'Write `walk(dir, steps)`: it moves `steps` squares in direction `dir`, using a loop inside. Then the whole path is three short calls.',
+      map: ['##############', '#R......######', '#######.######', '#######.######', '#######.....S#', '##############'], goal: 'reach', lines: 8,
+      learn: {
+        title: 'Your own tool: a function with a loop inside',
+        text: 'Combine everything: a function with **two parameters** (`dir` and `steps`) and a `for` loop that uses them. Now `walk(\'right\', 6)` does what six calls did. This is how programmers build bigger tools out of small ones.',
+        real: "function sendError(res, status, message) {\n  return res.status(status).json({ message });\n}\nsendError(res, 404, 'User not found');",
+      },
+      starter: "function walk(dir, steps) {\n  for (let i = 0; i < steps; i++) {\n    // move one step in direction dir\n  }\n}\n\nwalk('right', 6);\n",
+      solution: "function walk(dir, steps) {\n  for (let i = 0; i < steps; i++) {\n    move(dir);\n  }\n}\n\nwalk('right', 6);\nwalk('down', 3);\nwalk('right', 5);",
+      hint: 'Inside the loop: `move(dir);`. The path: right 6, down 3, right 5.',
     },
     {
-      id: 6, title: 'How far is it?', concept: 'while loops + here()', mustUse: /\bwhile\s*\(/, mustText: 'a `while` loop', tests: 3,
-      story: 'The corridor is a **different length every run**. `here()` tells you what is under the robot: `\'empty\'`, `\'server\'`… Keep moving *while* you are not on the server.',
+      id: 8, title: 'How far is it?', concept: 'while loops', mustUse: /\bwhile\s*\(/, mustText: 'a `while` loop', tests: 3,
+      story: 'The corridor is a **different length every run**. `here()` tells you what is under the robot: `\'empty\'` or `\'server\'`. Keep moving *while* you are not on the server.',
       gen: () => { const n = rnd(4, 12); return { map: corridor(n, '.'.repeat(n)) }; }, goal: 'reach', lines: 3,
+      learn: {
+        title: 'while: repeat until something changes',
+        text: 'A `while` loop repeats **as long as** its condition is true. Use it when you don\'t know how many times. `here()` is a function that **returns** a value — here a string you can compare with `!==` (is not equal).',
+        real: "let page = 1;\nwhile (page <= totalPages) {\n  loadPage(page);\n  page++;\n}",
+      },
       starter: "// The corridor changes length every time you press Run!\nwhile (here() !== 'server') {\n  // ...\n}\n",
       solution: "while (here() !== 'server') {\n  move('right');\n}",
-      hint: 'Inside the loop, just `move(\'right\');`. The loop stops by itself when `here()` becomes `\'server\'`.',
+      hint: 'Inside the loop, just `move(\'right\');`. The loop stops by itself when `here()` returns `\'server\'`.',
     },
     {
-      id: 7, title: 'Packets everywhere', concept: 'if statements', mustUse: /\bif\s*\(/, mustText: 'an `if`', tests: 3,
+      id: 9, title: 'Packets everywhere', concept: 'if statements', mustUse: /\bif\s*\(/, mustText: 'an `if`', tests: 3,
       story: 'Packets are on **random squares** each run. Walk the corridor and pick a packet up only *if* there is one. The robot\'s bag holds many packets.',
       gen: () => { let inner = ''; for (let i = 0; i < 9; i++) inner += Math.random() < 0.45 ? 'p' : '.'; if (!inner.includes('p')) inner = 'p' + inner.slice(1); return { map: corridor(9, inner) }; },
       goal: 'deliver', lines: 7,
+      learn: {
+        title: 'if: only sometimes',
+        text: '`if (condition) { … }` runs the code inside **only when** the condition is true. `===` checks if two things are equal.',
+        real: "if (!username || !password) {\n  return res.status(400).json({ message: 'Missing fields' });\n}",
+      },
       starter: "for (let i = 0; i < 10; i++) {\n  move('right');\n  // if there is a packet here, pick it up\n}\ndrop();\n",
       solution: "for (let i = 0; i < 10; i++) {\n  move('right');\n  if (here() === 'packet') {\n    pick();\n  }\n}\ndrop();",
       hint: '`if (here() === \'packet\') { pick(); }` — put it right after the move.',
     },
     {
-      id: 8, title: 'Follow the route', concept: 'Arrays + for…of', mustUse: /\bfor\s*\(\s*(const|let)\s+\w+\s+of\b/, mustText: 'a `for…of` loop', tests: 3,
+      id: 10, title: 'Follow the route', concept: 'Arrays + for…of', mustUse: /\bfor\s*\(\s*(const|let)\s+\w+\s+of\b/, mustText: 'a `for…of` loop', tests: 3,
       story: 'Each run, the path is random — but you get `route`: an **array** of directions like `[\'right\', \'down\', …]`. Follow it!',
       gen: randomRoute, goal: 'reach', lines: 4,
+      learn: {
+        title: 'Arrays and for…of',
+        text: 'An **array** is a list in square brackets. `for (const dir of route)` gives you each item one by one, in order — and you can pass it straight to a function: `move(dir)`.',
+        real: "const [users] = await db.query('SELECT * FROM USERS');\nfor (const user of users) {\n  console.log(user.USERNAME);\n}",
+      },
       starter: "console.log(route);   // look at the array first\n\nfor (const dir of route) {\n  // ...\n}\n",
       solution: "for (const dir of route) {\n  move(dir);\n}",
       hint: 'Each item of the array is a direction, so `move(dir);` is all you need inside the loop.',
     },
     {
-      id: 9, title: 'You are the server', concept: 'Status codes', kind: 'server', lines: 14,
-      story: 'Now **you** are the server. Write `handle(req)`: it gets each request and must **return the right status code**. (Chapter 2!)',
+      id: 11, title: 'You are the server', concept: 'Functions that return', kind: 'server', lines: 14,
+      story: 'Now **you** are the server. Write `handle(req)`: it gets each request and must **return the right status code**.',
+      learn: {
+        title: 'return: the function\'s answer',
+        text: '`return 200;` ends the function and gives `200` back to whoever called it. Here the game calls your `handle` once per request and checks what you return — exactly like Express calls your controller for each request.',
+        real: "app.post('/users', (req, res) => {\n  if (!req.body.username) {\n    return res.status(400).json({ message: 'Missing username' });\n  }\n  return res.status(201).json({ message: 'Created' });\n});",
+      },
       requests: [
         { req: { method: 'GET', path: '/users' }, want: 200 },
         { req: { method: 'GET', path: '/trips' }, want: 200 },
@@ -150,8 +225,13 @@
       hint: 'For the POST: `if (!req.body.username) return 400;` then `return 201;`. Use `||` to allow /users OR /trips.',
     },
     {
-      id: 10, title: 'Find the user', concept: 'Number(), find(), 400/404/200', kind: 'server', lines: 10,
+      id: 12, title: 'Find the user', concept: 'Number(), find(), 400/404/200', kind: 'server', lines: 10,
       story: 'Requests come in as `GET /users/:id`. Return an object `{ status, body }`. You have a `users` array — exactly like Chapter 3!',
+      learn: {
+        title: 'Returning an object',
+        text: 'A function can return more than one value by returning an **object**: `{ status: 200, body: user }`. `Number()` turns the text id into a number, and `find()` searches the array.',
+        real: "const retrieveUserById = (req, res) => {\n  const id = Number(req.params.id);\n  const user = users.find(u => u.id === id);\n  if (!user) return res.status(404).json({ message: 'User not found' });\n  return res.status(200).json({ data: user });\n};",
+      },
       vars: { users: [{ id: 1, username: 'sara' }, { id: 2, username: 'omar' }, { id: 3, username: 'lina' }] },
       requests: [
         { req: { method: 'GET', path: '/users/2', params: { id: '2' } }, want: 200, user: 'omar' },
@@ -310,8 +390,10 @@
     const hintD = h('details', { class: 'hint' }, h('summary', null, 'Hint'), h('div', { class: 'pb-hint' }));
     const solD = h('details', { class: 'solution' }, h('summary', null, 'Show solution (try it yourself first!)'), h('pre', null, h('code', { class: 'pb-sol language-javascript' })));
 
+    const learn = h('div', { class: 'pb-learn' });
     root.append(levelList,
       h('div', { class: 'pb-head' }, h('div', null, concept, title), goals),
+      learn,
       story,
       h('div', { class: 'pb-main' },
         h('div', { class: 'pb-left' }, h('div', { class: 'pb-board-wrap' }, board, bubble)),
@@ -397,7 +479,8 @@
       paintLevels();
       concept.textContent = `Level ${L.id} · ${L.concept}`;
       title.textContent = L.title;
-      story.innerHTML = mdx(L.story);
+      story.innerHTML = '🎯 ' + mdx(L.story);
+      paintLearn(L);
       const goalItems = [h('li', null, '★ Solve it'), h('li', null, `★ In ${L.lines} lines or fewer`), h('li', { html: mdx(L.mustText ? `★ Use ${L.mustText}` : '★ Free star') })];
       goals.innerHTML = ''; goals.append(h('ul', null, goalItems));
       $('.pb-hint', hintD).innerHTML = mdx(L.hint);
@@ -407,6 +490,21 @@
       if (!editor) makeEditor();
       setCode(store.get('code' + L.id, L.starter));
       drawLevel();
+    }
+    // "📘 The JavaScript idea" card: what the concept is, the parts of the code, and the same idea in a real server
+    function paintLearn(L) {
+      learn.innerHTML = '';
+      const c = L.learn;
+      if (!c) { learn.hidden = true; return; }
+      learn.hidden = false;
+      learn.append(h('div', { class: 'pb-learn-h' }, '📘 The JavaScript idea: ', h('b', null, c.title)), h('p', { html: mdx(c.text) }));
+      if (c.anatomy) learn.append(h('div', { class: 'pb-anat' }, c.anatomy.map(([code, label], i) => h('span', { class: 'pb-anat-part p' + (i % 5) }, h('code', null, code), h('small', null, label)))));
+      const realCode = h('code', { class: 'language-javascript' }, c.real);
+      if (window.hljs) { try { window.hljs.highlightElement(realCode); } catch (e) { /* ignore */ } }
+      learn.append(h('details', { class: 'pb-real', open: L.id <= 5 ? true : null },
+        h('summary', null, '🖥️ The same idea in your real server'),
+        h('pre', null, realCode),
+        c.realNote ? h('p', { class: 'pb-real-note', html: mdx(c.realNote) }) : null));
     }
     function mdx(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>'); }
     function stop() { if (playing) { playing.forEach(clearTimeout); playing = null; } runBtn.disabled = false; }

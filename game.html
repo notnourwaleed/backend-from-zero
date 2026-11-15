@@ -16,9 +16,14 @@
 <body data-page="game.html">
 <main>
 <div class="kicker">Code game</div>
-<h1>Packet Bot 🤖</h1>
-<p class="lead">Write JavaScript to drive a little delivery robot through the server room. Each level practises one idea from the course — and in the last levels, <strong>you</strong> become the server.</p>
+<h1>Code games</h1>
+<p class="lead">Two ways to practise: write real JavaScript to drive <strong>Packet Bot</strong>, or test what you know at the <strong>Card table</strong>.</p>
+<div class="mode-tabs" id="mode-tabs" role="tablist">
+  <button data-mode="bot" role="tab">🤖 Packet Bot</button>
+  <button data-mode="cards" role="tab">🃏 Card table</button>
+</div>
 <div id="game"></div>
+<div id="cards" hidden></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
@@ -26,5 +31,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
 <script src="assets/app.js"></script>
 <script src="assets/game.js"></script>
+<script src="assets/cards.js"></script>
 </body>
 </html>
