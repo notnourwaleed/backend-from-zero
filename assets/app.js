@@ -11,20 +11,28 @@
   const CHAPTERS = [
     { file: 'start.html', num: '', title: 'Start here', desc: '' },
     { file: '00-setup.html', num: '0', title: 'Set up your computer', desc: 'VS Code, the terminal, Node.js, npm, MySQL and Postman — from zero.' },
+    { file: '00b-git-github.html', num: '0b', title: 'Git & GitHub', desc: 'Save your work with commits, push it to GitHub, branches and pull requests.', noTeacher: true },
     { file: '01-javascript.html', num: '1', title: 'JavaScript you need', desc: 'Variables, if, objects, arrays, functions, destructuring. Only what backend uses.' },
     { file: '02-how-the-web-works.html', num: '2', title: 'How the web works', desc: 'Requests, responses, URLs, methods, status codes and JSON.' },
     { file: '03-first-server.html', num: '3', title: 'Your first Express server', desc: 'Build a full users API in one file (course week 4).' },
     { file: '04-routes-controllers.html', num: '4', title: 'Routes & controllers', desc: 'Split code into files with require, module.exports and Router (week 5).' },
     { file: '05-async-mysql.html', num: '5', title: 'Async & MySQL', desc: 'async/await, connecting to MySQL, db.query (weeks 5–6).' },
+    { file: '05b-promises.html', num: '5b', title: 'Promises step by step', desc: 'Callbacks, setTimeout, new Promise, .then/.catch, async/await, try/catch/finally, Promise.all.', noTeacher: true },
     { file: '06-sql.html', num: '6', title: 'SQL basics', desc: 'CREATE, SELECT, INSERT, UPDATE, DELETE in a live SQL playground.' },
+    { file: '06b-data-safety.html', num: '6b', title: 'Keeping data correct', desc: 'Constraints, safe defaults, race conditions, atomic updates and transactions.', noTeacher: true },
     { file: '07-security.html', num: '7', title: 'Security & login', desc: '.env, validation, SQL injection, bcrypt, register and login (weeks 6–8).' },
     { file: '08-joins-cookies.html', num: '8', title: 'JOINs & cookies', desc: 'Tables that point at each other, JOIN queries and cookies (weeks 7–8).' },
+    { file: '08b-tokens-middleware.html', num: '8b', title: 'Tokens, middleware & roles', desc: 'JWT login tokens in safe cookies, middleware, 401 vs 403, admin-only routes, logout and logging.', noTeacher: true },
     { file: 'course-project.html', num: 'P', title: 'The lecture project', desc: 'The exact project from the lectures, built file by file in its final form — no going back and forth.' },
     { file: '09-build-it.html', num: '9', title: 'Build it from zero', desc: 'Step-by-step plan to build the whole project yourself, plus a planner for your own topic.' },
     { file: '10-cheatsheet.html', num: '★', title: 'Cheat sheet & errors', desc: 'Copy-ready patterns and what every common error message means.' },
     { file: 'playground.html', num: '▶', title: 'Playground', desc: 'Run any JavaScript, a whole Express server, or SQL right here — no files needed.' },
     { file: 'game.html', num: '🎮', title: 'Code games', desc: 'Packet Bot: drive a robot with JavaScript. Card table: drag the right answer card onto the table.' },
   ];
+
+  // Every section on every page (for the "Jump to" search). Rebuilt by tools/build-index.py
+  const SECTIONS = /*SECTIONS*/{"00-setup.html": [["what", "What you need (and why)", "", []], ["vscode", "1. Install VS Code", "", []], ["tour", "2. VS Code basics: folders, files, saving", "Open a project folder The file name ending matters Saving The terminal inside VS Code Quiz", []], ["node", "3. Install Node.js (with npm)", "Your first JavaScript program", []], ["npm", "4. npm and packages", "Quiz", []], ["mysql", "5. Install MySQL Server and Workbench", "Create your database", []], ["postman", "6. Install Postman (to test your server)", "", []], ["check", "7. Final check", "Quiz", []]], "00b-git-github.html": [["words", "1. The words you'll hear", "", []], ["setup", "2. One-time setup", "", []], ["gitignore", "3. .gitignore: files Git must never save", "Practice 0b.1", []], ["commit", "4. Commit: save a snapshot", "", []], ["push", "5. Push to GitHub", "", []], ["signin", "6. When the push says no", "", []], ["branches", "7. Branches and pull requests", "", []], ["checklist", "8. On your computer", "On your computer", []]], "01-javascript.html": [["console", "1. Printing with console.log", "", []], ["variables", "2. Variables: const and let", "Template strings Practice 1.1", ["ex-vars"]], ["types", "3. Types: text vs numbers (very important!)", "Practice 1.2", ["ex-types"]], ["if", "4. Making decisions: if / else", "“Truthy” and “falsy” — the trick behind if (!username) Practice 1.3", ["ex-ifelse"]], ["objects", "5. Objects: one thing with many details", "Practice 1.4", ["ex-objects"]], ["arrays", "6. Arrays: a list of things", "Useful array methods Practice 1.5 Practice 1.6", ["ex-find", "ex-filtermap"]], ["functions", "7. Functions (and functions as values)", "The big idea: passing a function to another function Practice 1.7", ["ex-callbacks"]], ["destructuring", "8. Destructuring: unpacking values", "Practice 1.8", ["ex-destructure"]], ["fallback", "9. Fallback values with ||", "Practice 1.9", ["ex-fallback"]], ["errors", "10. Errors: try / catch", "Practice 1.10", ["ex-trycatch"]], ["challenge", "Chapter challenge: a tiny in-memory database", "Challenge 1.11", ["ex-minidb"]]], "02-how-the-web-works.html": [["client-server", "Client and server", "", []], ["request", "What's inside a request", "The parts of a URL Practice 2.1", []], ["methods", "Methods = the four actions (CRUD)", "Practice 2.2", []], ["status", "The response: status code + body", "Practice 2.3 — status code game", []], ["json", "JSON: the language of APIs", "Practice 2.4", ["ex-json"]], ["summary", "Summary", "", []]], "03-first-server.html": [["setup", "Make the project", "On your computer", []], ["smallest", "The smallest server, line by line", "Run it Practice 3.1", ["ex-hello"]], ["get-all", "Read all users: GET /users", "Practice 3.2", ["ex-getall"]], ["get-one", "Read one user: GET /users/:id", "Practice 3.3", ["ex-getone"]], ["post", "Create a user: POST /users", "Practice 3.4", ["ex-post"]], ["put", "Update a user: PUT /users/:id", "Practice 3.5", ["ex-put"]], ["delete", "Delete a user: DELETE /users/:id — find the bug!", "Spot the bug 3.6", ["ex-deletebug"]], ["postman", "Test your real server with Postman", "On your computer", []]], "04-routes-controllers.html": [["structure", "The folder structure", "", []], ["modules", "module.exports and require: sharing between files", "Practice 4.1", ["ex-modules"]], ["router", "express.Router(): a mini app for one topic", "Practice 4.2", []], ["controllers", "Controllers", "Why separate index.js and server.js? Practice 4.3", ["ex-split"]], ["undefined-error", "The error you WILL see: “requires a callback function but got a [object Undefined]”", "Spot the bug 4.4", ["ex-undef"]], ["order", "Route order matters!", "Spot the bug 4.5 On your computer", ["ex-order"]]], "05-async-mysql.html": [["async", "Why “async”?", "Errors with await: try / catch Spot the bug 5.1 Practice 5.2", ["ex-await", "ex-trycatch-async"]], ["connect", "Connecting to MySQL", "The .env file: settings and secrets db.js: the connection server.js: create tables, then start", []], ["query", "db.query: the one function you'll use all the time", "Practice 5.3 Practice 5.4 Practice 5.5 Practice 5.6 Spot the bugs 5.7", ["ex-alltrips", "ex-onetrip", "ex-createtrip", "ex-deletetrip", "ex-bugs5"]], ["workbench", "See your data in MySQL Workbench", "On your computer", []]], "05b-promises.html": [["order", "1. Some code finishes later", "Practice 5b.1", ["ex-order"]], ["callbacks", "2. Callbacks: “call me back when you're done”", "Practice 5b.2", ["ex-callback"]], ["promise", "3. A Promise is a receipt for a future value", "Practice 5b.3", ["ex-newpromise"]], ["then", "4. .then, .catch and .finally", "Practice 5b.4", ["ex-then"]], ["await", "5. async / await: the same thing, easier to read", "Practice 5b.5", ["ex-await2"]], ["trycatch", "6. try / catch / finally with await", "Practice 5b.6", ["ex-finally"]], ["all", "7. Promise.all: several things at the same time", "Practice 5b.7", ["ex-all"]], ["mistakes", "8. The four mistakes everyone makes", "Spot the bug 5b.8", ["ex-foreach"]], ["summary", "Summary", "", []]], "06-sql.html": [["tables", "Tables, rows, columns", "", []], ["create", "CREATE TABLE, explained line by line", "", []], ["select", "SELECT: reading data", "Playground Practice 6.1 Practice 6.2 Practice 6.3 Practice 6.4", ["free", "q-japan", "q-cheap", "q-admins", "q-max"]], ["insert", "INSERT: adding a row", "Practice 6.5", ["q-insert"]], ["update", "UPDATE: changing rows", "Practice 6.6", ["q-update"]], ["delete", "DELETE: removing rows", "Practice 6.7", ["q-delete"]], ["count", "Counting and grouping (bonus, very useful)", "Practice 6.8", ["q-group"]], ["placeholders", "One more thing: ? placeholders", "", []]], "06b-data-safety.html": [["constraints", "1. Rules the database enforces for you", "Try it 6b.1", ["sql-constraints"]], ["defaults", "2. Safe defaults", "", []], ["once", "3. Store each fact once", "", []], ["race", "4. Race conditions: two clicks at the same moment", "Practice 6b.2 Spot the bug 6b.3", ["sql-atomic", "ex-race"]], ["transactions", "5. Transactions: all the steps, or none of them", "Practice 6b.4", ["ex-transaction"]], ["summary", "Summary", "", []]], "07-security.html": [["rules", "The four rules", "", []], ["env", "Rule 1: .env (and the order mistake)", "Spot the bug 7.1", ["ex-envbug"]], ["validation", "Rule 2: validate and sanitize", "Checking formats with regular expressions Practice 7.2 Practice 7.3", ["ex-validators1", "ex-validators2"]], ["injection", "Rule 3: SQL injection", "Hack it, then fix it 7.4", ["ex-injection"]], ["bcrypt", "Rule 4: hash passwords with bcrypt", "", []], ["register", "Build register", "Practice 7.5", ["ex-register"]], ["login", "Build login", "Practice 7.6 Spot the bugs 7.7 On your computer", ["ex-login", "ex-createuser"]]], "08-joins-cookies.html": [["relations", "Tables that point at each other", "", []], ["inner", "INNER JOIN: only rows that match", "Practice 8.1", ["j-inner"]], ["left", "LEFT JOIN: keep everything from the left table", "Practice 8.2", ["j-left"]], ["self", "Self join: a table that points at itself", "Practice 8.3 Challenge 8.4", ["j-self", "j-avg"]], ["api", "Using JOINs in your API", "Practice 8.5 Challenge 8.6", ["ex-joinapi", "ex-addreview"]], ["cookies", "Cookies: the server's sticky notes", "Practice 8.7 Practice 8.8 On your computer", ["ex-cookies"]]], "08b-tokens-middleware.html": [["remember", "1. The server forgets you after every request", "", []], ["jwt", "2. What a JWT is", "Practice 8b.1", ["ex-jwt"]], ["cookie", "3. Keep the token in a safe cookie", "", []], ["middleware", "4. Middleware: code that runs before the route", "Practice 8b.2", ["ex-logger"]], ["protect", "5. protect: only logged-in users get through", "Practice 8b.3", ["ex-protect"]], ["roles", "6. Roles: 401 vs 403", "Practice 8b.4", ["ex-roles"]], ["logout", "7. Logging out", "", []], ["logging", "8. Logging logins, and slowing down password guessing", "", []], ["summary", "Summary", "", []]], "09-build-it.html": [["phase0", "Phase 0 — Set up the project", "", []], ["phase1", "Phase 1 — The app skeleton", "", []], ["phase2", "Phase 2 — The database", "", []], ["phase3", "Phase 3 — Users CRUD", "", []], ["phase4", "Phase 4 — Validation and auth", "", []], ["phase5", "Phase 5 — Trips", "", []], ["phase6", "Phase 6 — Reviews and JOINs", "", []], ["phase7", "Phase 7 — Cookies", "", []], ["phase8", "Phase 8 — Test everything", "", []], ["phase9", "Phase 9 — Clean-up checklist", "", []], ["adapt", "Adapt it to your own topic", "Project planner", []]], "10-cheatsheet.html": [["terminal", "Terminal", "", []], ["skeleton", "Project skeleton", "", []], ["controllers", "Controller patterns", "", []], ["sql", "SQL", "", []], ["status", "Status codes", "", []], ["errors", "Error messages and what they mean", "", []]], "course-project.html": [["how", "How to use this page", "", []], ["weeks", "Which week added what", "", []], ["tree", "The finished project", "", []], ["step1", "Step 1 — Project setup", "", []], ["step2", "Step 2 — db.js: the connection and the tables", "", []], ["step3", "Step 3 — utils/validators.js: checking input", "", []], ["step4", "Step 4 — controllers/authController.js: register and login", "", []], ["step5", "Step 5 — controllers/userController.js: users", "", []], ["step6", "Step 6 — controllers/tripController.js: trips, reviews, cookie", "", []], ["step7", "Step 7 — the three routes files", "", []], ["step8", "Step 8 — index.js: build the app", "", []], ["step9", "Step 9 — server.js: create the tables, then start", "", []], ["step10", "Step 10 — add test data and try everything in Postman", "", []], ["playground", "The whole project, running", "", ["ex-lecture-full"]]], "playground.html": [["js", "JavaScript", "", ["pg-js"]], ["express", "Express server", "", ["pg-express"]], ["sql", "SQL", "", ["pg-sql"]]]}/*END*/;
+  const LESSON_PAGES = () => CHAPTERS.filter(c => c.file !== 'start.html');
 
   const SQLJS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/';
   const ACORN_URL = 'https://cdnjs.cloudflare.com/ajax/libs/acorn/8.11.3/acorn.min.js';
@@ -220,6 +228,7 @@
       h('button', { class: 'icon-btn menu-btn', 'aria-label': 'Open chapter menu', onclick: () => document.body.classList.toggle('nav-open') }, '☰'),
       h('a', { class: 'brand', href: 'index.html' }, h('span', { class: 'brand-mark' }, '{ }'), 'Backend from Zero'),
       h('span', { class: 'spacer' }),
+      h('button', { class: 'jump-btn', title: 'Jump to any lesson or section (Ctrl + K)', onclick: openJump }, h('span', null, '🔍'), h('span', { class: 'jump-label' }, 'Jump to…'), h('kbd', null, 'Ctrl K')),
       modeSwitch(),
       h('button', { class: 'icon-btn', title: 'Light / dark', 'aria-label': 'Switch light or dark theme', onclick: toggleTheme }, '◐'));
     const nav = h('nav', { class: 'sidebar', 'aria-label': 'Chapters' },
@@ -233,12 +242,153 @@
     layout.append(nav, main);
     document.body.prepend(top);
     document.body.append(h('div', { class: 'scrim', onclick: () => document.body.classList.remove('nav-open') }));
-    if (PAGE !== 'index.html' && PAGE !== 'start.html') chapterFooter(main);
+    if (PAGE !== 'index.html' && PAGE !== 'start.html') { chapterFooter(main); chapterTopBar(main); }
+    sectionMenu(main);
+    exerciseButtons();
+    initKeys();
     const list = $('#chapter-cards');
     if (list) {
       CHAPTERS.slice(1).forEach(c => list.append(h('a', { class: 'card' + (store.get('done:' + c.file) ? ' done' : ''), href: c.file },
-        h('div', { class: 'c-num' }, c.num === '★' ? 'Reference' : c.num === 'P' ? 'Lecture project' : c.num === '▶' ? 'Try anything' : c.num === '🎮' ? 'Game' : 'Chapter ' + c.num), h('div', { class: 'c-title' }, c.title), h('div', { class: 'c-desc' }, c.desc))));
+        h('div', { class: 'c-num' }, chapterLabel(c) + (c.num && /b$/.test(c.num) ? ' · new' : '')), h('div', { class: 'c-title' }, c.title), h('div', { class: 'c-desc' }, c.desc))));
     }
+  }
+
+  // ---------- navigation helpers ----------
+  function chapterLabel(c) {
+    return c.num === '★' ? 'Reference' : c.num === 'P' ? 'Lecture project' : c.num === '▶' ? 'Playground' : c.num === '🎮' ? 'Game' : c.num ? 'Chapter ' + c.num : 'Start';
+  }
+  function neighbours() {
+    const i = CHAPTERS.findIndex(c => c.file === PAGE);
+    return i < 0 ? {} : { prev: CHAPTERS[i - 1], next: CHAPTERS[i + 1], i };
+  }
+  // the sections of THIS page, listed under it in the sidebar; the one you're reading is highlighted
+  function sectionMenu(main) {
+    const li = $(`.sidebar li[data-file="${PAGE}"]`);
+    const heads = $$('h2[id]', main);
+    if (!li || heads.length < 2) return;
+    // which checkable exercises (code / SQL boxes) belong to each section
+    const exOf = (hd) => {
+      const out = [];
+      for (let el = hd.nextElementSibling; el && el.tagName !== 'H2'; el = el.nextElementSibling) {
+        if (el.matches('.exercise') && $('.runner, .sqlbox', el)) out.push(el);
+        else $$('.exercise', el).forEach(x => { if ($('.runner, .sqlbox', x)) out.push(x); });
+      }
+      return out;
+    };
+    const badges = [];
+    const sub = h('ol', { class: 'side-sections' }, heads.map(hd => {
+      const exs = exOf(hd);
+      const badge = exs.length ? h('span', { class: 'sec-badge' }) : null;
+      if (badge) badges.push({ badge, exs });
+      return h('li', null, h('a', { href: '#' + hd.id, 'data-target': hd.id, onclick: () => document.body.classList.remove('nav-open') },
+        h('span', { class: 'sec-name' }, hd.textContent.trim()), badge));
+    }));
+    li.append(sub);
+    const paintBadges = () => badges.forEach(({ badge, exs }) => {
+      const done = exs.filter(x => x.classList.contains('is-solved')).length;
+      badge.textContent = done === exs.length ? '✓' : done + '/' + exs.length;
+      badge.classList.toggle('all', done === exs.length);
+      badge.title = done + ' of ' + exs.length + ' exercises solved';
+    });
+    setTimeout(paintBadges, 0);
+    document.addEventListener('bfz:solved', () => setTimeout(paintBadges, 0));
+    const links = $$('a', sub);
+    const paint = () => {
+      let cur = heads[0];
+      for (const hd of heads) if (hd.getBoundingClientRect().top < 120) cur = hd;
+      links.forEach(a => a.classList.toggle('here', a.dataset.target === cur.id));
+    };
+    let ticking = false;
+    window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { paint(); ticking = false; }); } }, { passive: true });
+    paint();
+    setTimeout(() => { const cur = $('.sidebar li.current'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' }); }, 0);
+  }
+  function chapterTopBar(main) {
+    const { prev, next, i } = neighbours();
+    if (i === undefined) return;
+    const bar = h('div', { class: 'top-pager' },
+      prev ? h('a', { href: prev.file, title: 'Previous (press [ )' }, '← ', prev.title) : h('span'),
+      h('span', { class: 'tp-mid' }, chapterLabel(CHAPTERS[i])),
+      next ? h('a', { href: next.file, title: 'Next (press ] )' }, next.title, ' →') : h('span'));
+    main.prepend(bar);
+  }
+  // jump between the exercises on this page (keys N / P, or the floating button)
+  function exerciseList() { return $$('main .exercise'); }
+  function gotoExercise(dir) {
+    const list = exerciseList();
+    if (!list.length) return;
+    const y = 90;
+    let target;
+    if (dir > 0) target = list.find(x => x.getBoundingClientRect().top > y + 5);
+    else target = list.slice().reverse().find(x => x.getBoundingClientRect().top < y - 5);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.classList.add('ex-flash');
+    setTimeout(() => target.classList.remove('ex-flash'), 1200);
+  }
+  function exerciseButtons() {
+    if (!exerciseList().length) return;
+    const nav = h('div', { class: 'ex-nav', role: 'group', 'aria-label': 'Exercises' },
+      h('button', { title: 'Previous exercise (P)', onclick: () => gotoExercise(-1) }, '↑'),
+      h('span', { class: 'ex-nav-label' }, 'Exercises'),
+      h('button', { title: 'Next exercise (N)', onclick: () => gotoExercise(1) }, '↓'));
+    document.body.append(nav);
+  }
+  function typingIn(e) {
+    const t = e.target;
+    return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || (t.closest && t.closest('.CodeMirror')));
+  }
+  function initKeys() {
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openJump(); return; }
+      if (typingIn(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '/') { e.preventDefault(); openJump(); return; }
+      const { prev, next } = neighbours();
+      if (e.key === 'n' || e.key === 'N') { gotoExercise(1); return; }
+      if (e.key === 'p' || e.key === 'P') { gotoExercise(-1); return; }
+      if (e.key === '[' && prev) location.href = prev.file;
+      if (e.key === ']' && next) location.href = next.file;
+    });
+  }
+  // "Jump to…": search every chapter and every section, then press Enter
+  function openJump() {
+    if ($('.jump-overlay')) return;
+    const items = [];
+    CHAPTERS.forEach(c => {
+      items.push({ href: c.file, title: c.title, where: chapterLabel(c), kind: 'page', text: (c.title + ' ' + c.desc + ' ' + c.num).toLowerCase() });
+      (SECTIONS[c.file] || []).forEach(sct => items.push({ href: c.file + '#' + sct[0], title: sct[1], where: chapterLabel(c) + ' · ' + c.title, kind: 'section', text: (sct[1] + ' ' + (sct[2] || '') + ' ' + c.title).toLowerCase() }));
+    });
+    const input = h('input', { type: 'search', placeholder: 'Type a topic: promise, cookie, JOIN, git, 403…', 'aria-label': 'Search lessons', spellcheck: 'false' });
+    const list = h('ul', { class: 'jump-list', role: 'listbox' });
+    let shown = [], sel = 0;
+    const close = () => { overlay.remove(); document.body.classList.remove('mc-lock'); };
+    const go = (it) => { if (!it) return; close(); location.href = it.href; };
+    const paint = () => {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      shown = words.length ? items.filter(it => words.every(w => it.text.includes(w))).slice(0, 40)
+        : items.filter(it => it.kind === 'page');
+      sel = Math.min(sel, Math.max(shown.length - 1, 0));
+      list.innerHTML = '';
+      if (!shown.length) list.append(h('li', { class: 'jump-empty' }, 'Nothing found. Try a shorter word.'));
+      shown.forEach((it, k) => list.append(h('li', { class: 'jump-item ' + it.kind + (k === sel ? ' sel' : ''), role: 'option', onmousedown: (e) => { e.preventDefault(); go(it); } },
+        h('span', { class: 'ji-title' }, it.kind === 'section' ? '§ ' + it.title : it.title),
+        h('span', { class: 'ji-where' }, it.where))));
+      const cur = $('.sel', list); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+    };
+    input.addEventListener('input', () => { sel = 0; paint(); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, shown.length - 1); paint(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); paint(); }
+      else if (e.key === 'Enter') { e.preventDefault(); go(shown[sel]); }
+      else if (e.key === 'Escape') close();
+    });
+    const overlay = h('div', { class: 'jump-overlay', onmousedown: (e) => { if (e.target === overlay) close(); } },
+      h('div', { class: 'jump-box', role: 'dialog', 'aria-label': 'Jump to a lesson' }, input, list,
+        h('div', { class: 'jump-foot' }, h('span', null, h('kbd', null, '↑'), h('kbd', null, '↓'), ' choose'), h('span', null, h('kbd', null, 'Enter'), ' open'), h('span', null, h('kbd', null, 'Esc'), ' close'), h('span', null, h('kbd', null, '['), h('kbd', null, ']'), ' chapter'), h('span', null, h('kbd', null, 'P'), h('kbd', null, 'N'), ' exercise'))));
+    document.body.append(overlay);
+    document.body.classList.add('mc-lock');
+    paint();
+    setTimeout(() => input.focus(), 0);
   }
 
   function chapterFooter(main) {
@@ -400,6 +550,7 @@
       .replace(/\bINT\s+AUTO_INCREMENT\s+PRIMARY\s+KEY\b/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT')
       .replace(/\bINT\s+PRIMARY\s+KEY\s+AUTO_INCREMENT\b/gi, 'INTEGER PRIMARY KEY AUTOINCREMENT')
       .replace(/\bAUTO_INCREMENT\b/gi, '')
+      .replace(/^\s*START\s+TRANSACTION\s*;?\s*$/i, 'BEGIN TRANSACTION')
       .replace(/(\w+)\s+ENUM\s*\(([^)]*)\)/gi, '$1 TEXT CHECK ($1 IN ($2))')
       .replace(/\bSHOW\s+TABLES\b/gi, "SELECT name AS Tables_in_travel_db FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
       .replace(/(^|;)\s*(?:DESCRIBE|DESC)\s+(\w+)\s*(?=;|$)/gi, `$1 SELECT name AS Field, type AS Type, CASE "notnull" WHEN 1 THEN 'NO' ELSE 'YES' END AS "Null", dflt_value AS "Default" FROM pragma_table_info('$2')`)
@@ -463,6 +614,47 @@
       throw mysqlError(e, sql);
     } finally { stmt.free(); }
   }
+
+  // ---------- fake jsonwebtoken (same API and errors, not real crypto) ----------
+  const fakeJwt = (() => {
+    const b64 = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    const unb64 = t => JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/')))));
+    const sig = (data, secret) => {
+      let a = 0x811c9dc5, b = 0x1234567;
+      const str = String(secret) + '.' + data;
+      for (let i = 0; i < str.length; i++) { a = Math.imul(a ^ str.charCodeAt(i), 16777619); b = Math.imul(b ^ str.charCodeAt(i), 2246822519) + a; }
+      return ((a >>> 0).toString(36) + (b >>> 0).toString(36)).padEnd(14, 'x');
+    };
+    const span = v => {
+      if (typeof v === 'number') return v;
+      const m = String(v).trim().match(/^(\d+)\s*(s|m|h|d)?$/i);
+      if (!m) throw new Error('"expiresIn" should be a number of seconds or a string like "1h", "30m", "7d"');
+      return Number(m[1]) * ({ s: 1, m: 60, h: 3600, d: 86400 }[(m[2] || 's').toLowerCase()]);
+    };
+    const err = (name, message) => { const e = new Error(message); e.name = name; return e; };
+    return {
+      sign(payload, secret, opts = {}) {
+        if (!secret) throw new Error('secretOrPrivateKey must have a value (is JWT_SECRET in .env, and was dotenv loaded?)');
+        const now = Math.floor(Date.now() / 1000);
+        const body = Object.assign({}, payload, { iat: now });
+        if (opts.expiresIn !== undefined) body.exp = now + span(opts.expiresIn);
+        const data = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64(body);
+        return data + '.' + sig(data, secret);
+      },
+      verify(token, secret) {
+        if (!token || typeof token !== 'string') throw err('JsonWebTokenError', 'jwt must be provided');
+        const parts = token.split('.');
+        if (parts.length !== 3) throw err('JsonWebTokenError', 'jwt malformed');
+        if (!secret) throw err('JsonWebTokenError', 'secret or public key must be provided');
+        if (sig(parts[0] + '.' + parts[1], secret) !== parts[2]) throw err('JsonWebTokenError', 'invalid signature');
+        let body;
+        try { body = unb64(parts[1]); } catch (e) { throw err('JsonWebTokenError', 'jwt malformed'); }
+        if (body.exp !== undefined && Math.floor(Date.now() / 1000) >= body.exp) { const e = err('TokenExpiredError', 'jwt expired'); e.expiredAt = new Date(body.exp * 1000); throw e; }
+        return body;
+      },
+      decode(token) { try { return unb64(String(token).split('.')[1]); } catch (e) { return null; } },
+    };
+  })();
 
   // ---------- fake bcrypt (same API, not real security) ----------
   const B64 = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -767,6 +959,7 @@
             next();
           };
         };
+        case 'jsonwebtoken': return fakeJwt;
         case 'path': return {
           join: (...p) => p.join('/').replace(/\/+/g, '/'),
           resolve: (...p) => p.join('/').replace(/\/+/g, '/'),
@@ -793,7 +986,11 @@
           try { check(); resolve(execOne(sim.sqlDb, sql, params)); } catch (e) { reject(e); }
         }, 1);
       });
-      const pool = { query, execute: query, end: () => Promise.resolve(), release() { /* */ } };
+      const tx = (word) => new Promise((resolve, reject) => setTimeout(() => {
+        try { check(); sim.sqlDb.run(word); resolve(); } catch (e) { reject(e); }
+      }, 1));
+      const pool = { query, execute: query, end: () => Promise.resolve(), release() { /* */ },
+        beginTransaction: () => tx('BEGIN TRANSACTION'), commit: () => tx('COMMIT'), rollback: () => tx('ROLLBACK') };
       pool.getConnection = () => Promise.resolve(pool);
       pool.promise = () => pool;
       return pool;
@@ -1369,12 +1566,48 @@
   // =====================================================================
   //  init
   function homePage() {
-    const lessons = CHAPTERS.filter(c => /^\d/.test(c.num) || c.file === 'start.html');
-    const started = lessons.some(c => store.get('done:' + c.file));
-    const next = lessons.find(c => !store.get('done:' + c.file));
-    const tile = $('#tile-lessons'), go = $('#lessons-go');
-    if (started && next && tile && go) { tile.href = next.file; go.textContent = 'Continue: ' + (next.num ? 'Chapter ' + next.num + ' · ' : '') + next.title + ' →'; }
-    else if (started && !next && go) go.textContent = 'All chapters done ✓ Review any time →';
+    const board = $('#lesson-board');
+    const jump = $('#home-jump');
+    if (jump) jump.onclick = openJump;
+    if (!board) return;
+    const lessons = CHAPTERS.filter(c => c.file === 'start.html' || /^\d/.test(c.num) || c.num === 'P');
+    const solvedIn = (file, ids) => ids.filter(id => store.get(`solved:${file}#${id}`)).length;
+    const nextUp = lessons.find(c => !store.get('done:' + c.file));
+    let doneCount = 0, exDone = 0, exAll = 0;
+    lessons.forEach(c => {
+      const secs = SECTIONS[c.file] || [];
+      const ids = secs.flatMap(sct => sct[3] || []);
+      const solved = solvedIn(c.file, ids);
+      const done = !!store.get('done:' + c.file);
+      if (done) doneCount++;
+      exDone += solved; exAll += ids.length;
+      const MAX = 6;
+      const list = h('ol', { class: 'lb-sections' }, secs.slice(0, MAX).map(sct => {
+        const sIds = sct[3] || [];
+        const sDone = solvedIn(c.file, sIds);
+        return h('li', null, h('a', { href: c.file + '#' + sct[0] },
+          h('span', { class: 'lb-s-name' }, sct[1]),
+          sIds.length ? h('span', { class: 'lb-s-ex' + (sDone === sIds.length ? ' all' : '') }, sDone === sIds.length ? '✓' : sDone + '/' + sIds.length) : null));
+      }));
+      if (secs.length > MAX) list.append(h('li', { class: 'lb-more' }, h('a', { href: c.file }, '+ ' + (secs.length - MAX) + ' more sections')));
+      const pct = ids.length ? Math.round(100 * solved / ids.length) : (done ? 100 : 0);
+      board.append(h('div', { class: 'lb-card' + (done ? ' done' : '') + (c === nextUp ? ' next' : '') + (c.noTeacher ? ' new' : '') },
+        h('a', { class: 'lb-head', href: c.file },
+          h('span', { class: 'lb-num' }, c.num || '→'),
+          h('span', { class: 'lb-title' }, c.title),
+          done ? h('span', { class: 'lb-done', title: 'Marked as done' }, '✓') : null),
+        c === nextUp ? h('div', { class: 'lb-tag' }, 'Up next') : (c.noTeacher ? h('div', { class: 'lb-tag new' }, 'New') : null),
+        c.desc ? h('p', { class: 'lb-desc' }, c.desc) : h('p', { class: 'lb-desc' }, 'How this course works, and what you will build.'),
+        secs.length ? list : null,
+        h('div', { class: 'lb-foot' },
+          h('div', { class: 'lb-bar' }, h('i', { style: 'width:' + pct + '%' })),
+          h('span', null, ids.length ? solved + ' / ' + ids.length + ' exercises' : (done ? 'done' : 'reading'))))); 
+    });
+    const stats = $('#board-stats');
+    if (stats) stats.textContent = `${doneCount} of ${lessons.length} chapters done · ${exDone} of ${exAll} exercises solved`;
+    const go = $('#lessons-go');
+    if (go && nextUp && doneCount) { go.href = nextUp.file; go.textContent = 'Continue: ' + nextUp.title + ' →'; }
+    else if (go && !nextUp) go.textContent = 'All chapters done ✓';
   }
   // =====================================================================
   function init() {
@@ -1399,6 +1632,13 @@
     if (PAGE === 'index.html') { homePage(); return; }
     // Teacher mode is the main mode: show the lesson's start screen right away.
     // (Speech needs a click, so it starts when the student presses "Start lesson".)
+    const thisPage = CHAPTERS.find(c => c.file === PAGE);
+    if (thisPage && thisPage.noTeacher) {
+      const lead = $('main .lead');
+      if (lead) lead.after(h('div', { class: 'callout note' }, h('span', { class: 'label'}, '📖 Read mode'),
+        h('p', null, 'This chapter has no teacher voice yet. Read it, and do each exercise yourself before opening the hints.')));
+      return;
+    }
     const anchor2 = (PAGE === 'playground.html' || PAGE === 'game.html') ? null : $('main .lead');
     if (anchor2) anchor2.after(h('div', { class: 'callout analogy teach-cta' },
       h('span', { class: 'label' }, '🎓 Teacher mode'),

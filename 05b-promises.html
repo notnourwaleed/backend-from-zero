@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Promises step by step · Backend from Zero</title>
+<meta name="description" content="Callbacks, setTimeout, new Promise, then/catch/finally, async/await, try/catch/finally and Promise.all — one small step at a time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('bfz-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-page="05b-promises.html">
+<main>
+<div class="kicker">Chapter 5b · extra practice for Chapter 5</div>
+<h1>Promises step by step</h1>
+<p class="lead">Chapter 5 showed you <code>async</code> and <code>await</code> in one go. This chapter slows right down: what “waiting” really means in JavaScript, what a Promise is, and how <code>.then</code>, <code>await</code> and <code>try / catch</code> are three ways of saying the same thing. Every section ends with code you write yourself.</p>
+
+<h2 id="order">1. Some code finishes later</h2>
+<p>Normally JavaScript runs your lines from top to bottom, one after the other. But some jobs take time: asking a database, reading a file, waiting for a timer. JavaScript <strong>does not stop and wait</strong> for those. It starts the job, carries on with the next lines, and comes back when the job is done.</p>
+<p>The simplest slow job is a timer. <code>setTimeout(fn, ms)</code> means “run <code>fn</code> after <code>ms</code> milliseconds”:</p>
+<pre><code class="language-javascript">console.log('1. order coffee');
+setTimeout(() =&gt; {
+  console.log('3. coffee is ready');   // runs LATER, after 100 ms
+}, 100);
+console.log('2. sit down');            // does NOT wait for the coffee</code></pre>
+<p>This prints <code>1</code>, <code>2</code>, <code>3</code>, not 1, 3, 2. The timer was started, but nobody waited for it.</p>
+
+<div class="exercise">
+  <div class="quiz">
+    <p class="q">What does this print? <code>console.log('A'); setTimeout(() =&gt; console.log('B'), 0); console.log('C');</code></p>
+    <div class="options">
+      <button data-why="A zero-millisecond timer still runs LATER — only after all the normal lines have finished.">A, B, C</button>
+      <button data-correct>A, C, B</button>
+      <button data-why="A always prints first: it's the first line and it isn't inside a timer.">B, A, C</button>
+    </div>
+    <div class="explain">Even with 0 ms, the timer's function waits until the current code has finished running. So C prints before B.</div>
+  </div>
+</div>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 5b.1</span>
+  <p>Make it print, in this order: <code>start</code>, <code>middle</code>, <code>end</code>. You may only <strong>change the numbers</strong> (the milliseconds), not move any lines.</p>
+  <div class="runner" id="ex-order">
+<textarea data-file="main.js">
+setTimeout(() => console.log('end'), 10);
+setTimeout(() => console.log('middle'), 50);
+console.log('start');
+</textarea>
+<script type="text/plain" class="tests">
+_test('prints start, middle, end in that order', async () => { await new Promise(r => setTimeout(r, 200)); return _eq(_logs.map(l => l.text), ['start', 'middle', 'end'], 'printed'); });
+</script>
+<script type="text/plain" class="solution">
+setTimeout(() => console.log('end'), 50);
+setTimeout(() => console.log('middle'), 10);
+console.log('start');
+</script>
+  </div>
+</div>
+
+<h2 id="callbacks">2. Callbacks: “call me back when you're done”</h2>
+<p>The function you hand to <code>setTimeout</code> is called a <strong>callback</strong>: you give it away, and it gets called back later. You already use callbacks all the time: <code>app.get('/', (req, res) =&gt; {...})</code> hands Express a function that it calls whenever a request arrives.</p>
+<div class="callout analogy"><span class="label">The restaurant buzzer</span>
+<p>You order, and they give you a buzzer. You don't stand at the counter; you go and sit down. When the food is ready, the buzzer calls you back. The callback is the buzzer.</p></div>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 5b.2</span>
+  <p>Write <code>makeTea(done)</code>. It should wait <strong>30 ms</strong> (use <code>setTimeout</code>), then call <code>done</code> with the text <code>'tea is ready'</code>.</p>
+  <div class="runner" id="ex-callback">
+<textarea data-file="main.js">
+// TODO: write makeTea(done)
+// - wait 30 ms with setTimeout
+// - then call done('tea is ready')
+
+
+makeTea((message) => {
+  console.log(message);
+});
+console.log('waiting for tea...');
+</textarea>
+<script type="text/plain" class="tests">
+_test('prints "waiting for tea..." first, then "tea is ready"', async () => { await new Promise(r => setTimeout(r, 150)); return _eq(_logs.map(l => l.text), ['waiting for tea...', 'tea is ready'], 'printed'); });
+</script>
+<script type="text/plain" class="solution">
+function makeTea(done) {
+  setTimeout(() => {
+    done('tea is ready');
+  }, 30);
+}
+
+makeTea((message) => {
+  console.log(message);
+});
+console.log('waiting for tea...');
+</script>
+  </div>
+</div>
+<p>Callbacks work, but when you need step 1, <em>then</em> step 2, <em>then</em> step 3, they nest deeper and deeper (people call it “callback hell”). Promises were invented to fix that.</p>
+
+<h2 id="promise">3. A Promise is a receipt for a future value</h2>
+<p>A <strong>Promise</strong> is an object that stands for a result that isn't ready yet. It is always in one of three states:</p>
+<table>
+  <thead><tr><th>State</th><th>Means</th></tr></thead>
+  <tbody>
+    <tr><td><code>pending</code></td><td>still working, no result yet</td></tr>
+    <tr><td><code>fulfilled</code></td><td>finished: here's the value (it was <strong>resolved</strong>)</td></tr>
+    <tr><td><code>rejected</code></td><td>failed: here's the error</td></tr>
+  </tbody>
+</table>
+<p>You make one with <code>new Promise(...)</code>. You give it a function that receives two buttons: <code>resolve</code> (press when it worked) and <code>reject</code> (press when it failed):</p>
+<pre><code class="language-javascript">function orderPizza(flavour) {
+  return new Promise((resolve, reject) =&gt; {
+    setTimeout(() =&gt; {
+      if (flavour === 'pineapple') reject(new Error('We do not make that'));
+      else resolve('🍕 ' + flavour + ' pizza');
+    }, 50);
+  });
+}
+
+const p = orderPizza('cheese');
+console.log(p);   // Promise { &lt;pending&gt; }  ← the receipt, not the pizza!</code></pre>
+<p>That last line is the most common beginner surprise: printing a promise right away shows <code>Promise { &lt;pending&gt; }</code>, because the value isn't there yet. You need <code>.then</code> or <code>await</code> to get it, which is what the next sections are about.</p>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 5b.3</span>
+  <p>Write <code>checkStock(item)</code> that returns a Promise. After <strong>20 ms</strong>: if <code>item</code> is <code>'cable'</code>, resolve with <code>12</code>; for anything else, reject with <code>new Error('Unknown item: ' + item)</code>.</p>
+  <div class="runner" id="ex-newpromise">
+<textarea data-file="main.js">
+// TODO: write checkStock(item). It must RETURN a new Promise.
+
+
+</textarea>
+<script type="text/plain" class="tests">
+_test('checkStock returns a Promise', () => (checkStock('cable') instanceof Promise) || 'it did not return a Promise — did you write "return new Promise(...)"?');
+_test("checkStock('cable') resolves with 12", async () => _eq(await checkStock('cable'), 12));
+_test("checkStock('drill') rejects with 'Unknown item: drill'", async () => { try { await checkStock('drill'); return 'it resolved, but it should reject'; } catch (e) { return _eq(e && e.message, 'Unknown item: drill', 'error message'); } });
+</script>
+<script type="text/plain" class="solution">
+function checkStock(item) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (item === 'cable') resolve(12);
+      else reject(new Error('Unknown item: ' + item));
+    }, 20);
+  });
+}
+</script>
+  </div>
+</div>
+
+<h2 id="then">4. .then, .catch and .finally</h2>
+<p>A promise has three methods for “when you're done…”:</p>
+<pre><code class="language-javascript">orderPizza('cheese')
+  .then(pizza =&gt; console.log('Got', pizza))        // runs if it was RESOLVED
+  .catch(error =&gt; console.log('Sorry:', error.message))  // runs if it was REJECTED
+  .finally(() =&gt; console.log('Table cleaned'));       // runs EITHER way</code></pre>
+<p>If a <code>.then</code> returns a value, the next <code>.then</code> receives it, so you can make a chain: step 1, then step 2, then step 3, without nesting.</p>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 5b.4</span>
+  <p>Use <code>.then</code>, <code>.catch</code> and <code>.finally</code> on both orders so the program prints exactly the four lines in the checks below.</p>
+  <div class="runner" id="ex-then">
+<textarea data-file="main.js">
+function orderPizza(flavour) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (flavour === 'pineapple') reject(new Error('We do not make that'));
+      else resolve(flavour + ' pizza');
+    }, 20);
+  });
+}
+
+// TODO 1: orderPizza('cheese') → print "Got cheese pizza", and finally print "done 1"
+
+
+// TODO 2: wait until order 1 has finished (put it INSIDE the first one's .finally),
+//         then orderPizza('pineapple') → print "Sorry: We do not make that", and finally "done 2"
+
+</textarea>
+<script type="text/plain" class="tests">
+_test('prints the four lines in order', async () => { await new Promise(r => setTimeout(r, 200)); return _eq(_logs.map(l => l.text), ['Got cheese pizza', 'done 1', 'Sorry: We do not make that', 'done 2'], 'printed'); });
+</script>
+<script type="text/plain" class="solution">
+function orderPizza(flavour) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (flavour === 'pineapple') reject(new Error('We do not make that'));
+      else resolve(flavour + ' pizza');
+    }, 20);
+  });
+}
+
+orderPizza('cheese')
+  .then(pizza => console.log('Got ' + pizza))
+  .finally(() => {
+    console.log('done 1');
+    orderPizza('pineapple')
+      .then(pizza => console.log('Got ' + pizza))
+      .catch(error => console.log('Sorry: ' + error.message))
+      .finally(() => console.log('done 2'));
+  });
+</script>
+  </div>
+</div>
+<p>See how TODO 2 had to go <em>inside</em> the first one to wait for it? That nesting is exactly what <code>await</code> removes.</p>
+
+<h2 id="await">5. async / await: the same thing, easier to read</h2>
+<p><code>await</code> means: “pause <strong>this function</strong> here until the promise finishes, then give me its value”. It only works inside a function marked <code>async</code>. These two do exactly the same:</p>
+<pre><code class="language-javascript">// with .then
+function showPizza() {
+  orderPizza('cheese').then(pizza =&gt; console.log('Got ' + pizza));
+}
+
+// with await
+async function showPizza() {
+  const pizza = await orderPizza('cheese');
+  console.log('Got ' + pizza);
+}</code></pre>
+<p>Two facts to remember:</p>
+<ul>
+  <li>An <code>async</code> function <strong>always returns a promise</strong>, even if you <code>return 5</code> (you get a promise of 5).</li>
+  <li>Only <em>that</em> function pauses. The rest of the program keeps running. That's why the server can answer other people while one request waits for the database.</li>
+</ul>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 5b.5</span>
+  <p>Rewrite <code>getTotal</code> with <code>async</code> / <code>await</code> instead of <code>.then</code>. It must still return the same total.</p>
+  <div class="runner" id="ex-await2">
+<textarea data-file="main.js">
+function getPrice(item) {
+  const prices = { bread: 10, milk: 25 };
+  return new Promise(resolve => setTimeout(() => resolve(prices[item]), 10));
+}
+
+// TODO: rewrite this with async / await (no .then at all)
+function getTotal() {
+  return getPrice('bread').then(bread => {
+    return getPrice('milk').then(milk => {
+      return bread + milk;
+    });
+  });
+}
+
+getTotal().then(total => console.log('Total: ' + total));
+</textarea>
+<script type="text/plain" class="tests">
+_test('prints "Total: 35"', async () => { await new Promise(r => setTimeout(r, 120)); return _logs.some(l => l.text === 'Total: 35') || 'Printed: ' + _logs.map(l => l.text).join(' / '); });
+_test('getTotal uses async/await (no .then inside it)', () => { const src = String(getTotal); if (!/^async\b/.test(src.trim())) return 'getTotal is not marked async'; if (/\.then\s*\(/.test(src)) return 'getTotal still uses .then'; return /await/.test(src) || 'getTotal has no await'; });
+</script>
+<script type="text/plain" class="solution">
+function getPrice(item) {
+  const prices = { bread: 10, milk: 25 };
+  return new Promise(resolve => setTimeout(() => resolve(prices[item]), 10));
+}
+
+async function getTotal() {
+  const bread = await getPrice('bread');
+  const milk = await getPrice('milk');
+  return bread + milk;
+}
+
+getTotal().then(total => console.log('Total: ' + total));
+</script>
+  </div>
+</div>
+
+<h2 id="trycatch">6. try / catch / finally with await</h2>
+<p>With <code>.then</code>, errors go to <code>.catch</code>. With <code>await</code>, a rejected promise <strong>throws an error</strong> on the <code>await</code> line, so you catch it with <code>try / catch</code>. And <code>.finally</code> becomes <code>finally</code>:</p>
+<pre><code class="language-javascript">async function serve(flavour) {
+  try {
+    const pizza = await orderPizza(flavour);   // if this rejects…
+    console.log('Got ' + pizza);               // …this line is skipped
+  } catch (error) {
+    console.log('Sorry: ' + error.message);    // …and we jump here
+  } finally {
+    console.log('Table cleaned');              // always runs, worked or not
+  }
+}</code></pre>
+<div class="callout note"><span class="label">Why finally matters on a server</span>
+<p><code>finally</code> is where you put clean-up that must happen whatever went wrong: closing a file, giving a database connection back to the pool, stopping a loading spinner.</p></div>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 5b.6</span>
+  <p>Write <code>async function borrowBook(title)</code>:</p>
+  <ul>
+    <li><code>try</code>: <code>await findBook(title)</code> and return <code>'You borrowed ' + book</code></li>
+    <li><code>catch</code>: return <code>'Problem: ' + error.message</code></li>
+    <li><code>finally</code>: <code>console.log('checked ' + title)</code></li>
+  </ul>
+  <div class="runner" id="ex-finally">
+<textarea data-file="main.js">
+function findBook(title) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (title === 'Dune') resolve('Dune');
+      else reject(new Error('No book called ' + title));
+    }, 10);
+  });
+}
+
+// TODO: write async function borrowBook(title)
+
+
+</textarea>
+<script type="text/plain" class="tests">
+_test("await borrowBook('Dune') → 'You borrowed Dune'", async () => _eq(await borrowBook('Dune'), 'You borrowed Dune'));
+_test("await borrowBook('Emma') → 'Problem: No book called Emma'", async () => _eq(await borrowBook('Emma'), 'Problem: No book called Emma'));
+_test('finally printed "checked ..." both times', async () => { await new Promise(r => setTimeout(r, 30)); const c = _logs.filter(l => /^checked /.test(l.text)).map(l => l.text); return _eq(c, ['checked Dune', 'checked Emma'], 'printed'); });
+</script>
+<script type="text/plain" class="solution">
+function findBook(title) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (title === 'Dune') resolve('Dune');
+      else reject(new Error('No book called ' + title));
+    }, 10);
+  });
+}
+
+async function borrowBook(title) {
+  try {
+    const book = await findBook(title);
+    return 'You borrowed ' + book;
+  } catch (error) {
+    return 'Problem: ' + error.message;
+  } finally {
+    console.log('checked ' + title);
+  }
+}
+</script>
+  </div>
+</div>
+
+<h2 id="all">7. Promise.all: several things at the same time</h2>
+<p>Each <code>await</code> waits for the one before it. If three jobs don't depend on each other, waiting for them one by one is slow. <code>Promise.all</code> starts them all at once and waits until <strong>all</strong> are done:</p>
+<pre><code class="language-javascript">// one after the other: 100 + 100 + 100 = about 300 ms
+const a = await slowJob('a');
+const b = await slowJob('b');
+const c = await slowJob('c');
+
+// all at once: about 100 ms
+const [a, b, c] = await Promise.all([slowJob('a'), slowJob('b'), slowJob('c')]);</code></pre>
+<p>The results come back in the <strong>same order</strong> you listed them, whichever finished first. If <em>any</em> of them rejects, the whole <code>Promise.all</code> rejects.</p>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 5b.7</span>
+  <p>Make <code>loadDashboard</code> fetch the three counts <strong>at the same time</strong> with <code>Promise.all</code>, and return <code>{ users, books, loans }</code>. It must take less than 100 ms in total.</p>
+  <div class="runner" id="ex-all">
+<textarea data-file="main.js">
+function count(table) {
+  const sizes = { users: 40, books: 300, loans: 18 };
+  return new Promise(resolve => setTimeout(() => resolve(sizes[table]), 60));  // each takes 60 ms
+}
+
+// TODO: use Promise.all so the three counts run at the same time
+async function loadDashboard() {
+  const users = await count('users');
+  const books = await count('books');
+  const loans = await count('loans');
+  return { users, books, loans };
+}
+</textarea>
+<script type="text/plain" class="tests">
+_test('returns { users: 40, books: 300, loans: 18 }', async () => _eq(await loadDashboard(), { users: 40, books: 300, loans: 18 }));
+_test('takes less than 100 ms (so they ran together)', async () => { const t = Date.now(); await loadDashboard(); const ms = Date.now() - t; return ms < 100 || 'it took ' + ms + ' ms — they still run one after the other'; });
+</script>
+<script type="text/plain" class="solution">
+function count(table) {
+  const sizes = { users: 40, books: 300, loans: 18 };
+  return new Promise(resolve => setTimeout(() => resolve(sizes[table]), 60));
+}
+
+async function loadDashboard() {
+  const [users, books, loans] = await Promise.all([count('users'), count('books'), count('loans')]);
+  return { users, books, loans };
+}
+</script>
+  </div>
+</div>
+
+<h2 id="mistakes">8. The four mistakes everyone makes</h2>
+<table>
+  <thead><tr><th>Mistake</th><th>What you see</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td>Forgot <code>await</code></td><td><code>Promise { &lt;pending&gt; }</code>, or <code>undefined</code> when you read <code>.length</code></td><td>Put <code>await</code> before the call</td></tr>
+    <tr><td><code>await</code> in a function that isn't <code>async</code></td><td><code>SyntaxError: await is only valid in async functions</code></td><td>Add <code>async</code> before the function</td></tr>
+    <tr><td>No <code>try / catch</code> around an <code>await</code> that can fail</td><td>“Unhandled promise rejection”; the request never answers</td><td>Wrap it in <code>try / catch</code></td></tr>
+    <tr><td>Using <code>.forEach</code> with an async function</td><td>The code after the loop runs before the loop's work is done</td><td>Use <code>for (const x of list) { await … }</code> or <code>Promise.all</code></td></tr>
+  </tbody>
+</table>
+
+<div class="exercise">
+  <span class="ex-tag bug">Spot the bug 5b.8</span>
+  <p>It should print the three names and <strong>then</strong> <code>all saved</code>. Run it and see what really happens, then fix it.</p>
+  <div class="runner" id="ex-foreach">
+<textarea data-file="main.js">
+function save(name) {
+  return new Promise(resolve => setTimeout(() => { console.log('saved ' + name); resolve(); }, 10));
+}
+
+async function saveAll(names) {
+  names.forEach(async (name) => {
+    await save(name);
+  });
+  console.log('all saved');
+}
+
+saveAll(['ana', 'ben', 'cai']);
+</textarea>
+<script type="text/plain" class="tests">
+_test('"all saved" is printed LAST', async () => { await new Promise(r => setTimeout(r, 150)); return _eq(_logs.map(l => l.text), ['saved ana', 'saved ben', 'saved cai', 'all saved'], 'printed'); });
+</script>
+<script type="text/plain" class="solution">
+function save(name) {
+  return new Promise(resolve => setTimeout(() => { console.log('saved ' + name); resolve(); }, 10));
+}
+
+async function saveAll(names) {
+  for (const name of names) {
+    await save(name);
+  }
+  console.log('all saved');
+}
+
+saveAll(['ana', 'ben', 'cai']);
+</script>
+  </div>
+</div>
+
+<h2 id="summary">Summary</h2>
+<ul>
+  <li><strong>Async</strong> jobs (timers, databases, files) finish later; JavaScript doesn't stop and wait for them.</li>
+  <li>A <strong>callback</strong> is a function you hand over to be called later.</li>
+  <li>A <strong>Promise</strong> is a receipt for a future value: pending → fulfilled (resolve) or rejected (reject).</li>
+  <li><code>.then</code> / <code>.catch</code> / <code>.finally</code> and <code>await</code> / <code>try</code> / <code>catch</code> / <code>finally</code> are two ways to write the same thing.</li>
+  <li><code>Promise.all</code> runs independent jobs at the same time.</li>
+</ul>
+<div class="quiz">
+  <p class="q">An async function does <code>return 5;</code>. What does calling it give you?</p>
+  <div class="options">
+    <button data-why="An async function always wraps what it returns in a promise.">The number 5</button>
+    <button data-correct>A promise that resolves to 5</button>
+    <button data-why="It returns something: a promise.">undefined</button>
+  </div>
+  <div class="explain">Every <code>async</code> function returns a promise. To get the 5 out, <code>await</code> it (or use <code>.then</code>).</div>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tokens, middleware & roles · Backend from Zero</title>
+<meta name="description" content="Stay logged in with a JWT in an HttpOnly, SameSite cookie; write middleware; protect routes; 401 vs 403; admin-only routes; logout and auth logging.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('bfz-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-page="08b-tokens-middleware.html">
+<main>
+<div class="kicker">Chapter 8b · after login and cookies</div>
+<h1>Tokens, middleware &amp; roles</h1>
+<p class="lead">In Chapter 7 a user can log in, but the very next request has forgotten them. Here you'll give them a signed <strong>token</strong> in a safe <strong>cookie</strong>, write <strong>middleware</strong> that checks it before a route runs, and make some routes <strong>admin only</strong>.</p>
+
+<h2 id="remember">1. The server forgets you after every request</h2>
+<p>HTTP has no memory: each request arrives on its own. So after logging in, the browser needs to bring something with every request that proves “it's still me”. There are two common ways:</p>
+<table>
+  <thead><tr><th></th><th>Sessions</th><th>Tokens (JWT)</th></tr></thead>
+  <tbody>
+    <tr><td>What the browser keeps</td><td>a random session id</td><td>a signed note: “user 2, role user, valid until 15:00”</td></tr>
+    <tr><td>What the server keeps</td><td>a table of who each id belongs to</td><td><strong>nothing</strong>: it just checks the signature</td></tr>
+    <tr><td>Name for that</td><td>stateful</td><td><strong>stateless</strong></td></tr>
+  </tbody>
+</table>
+<p>This chapter uses tokens, with the <code>jsonwebtoken</code> package (<code>npm install jsonwebtoken</code>).</p>
+
+<h2 id="jwt">2. What a JWT is</h2>
+<p>A JWT (JSON Web Token, said “jot”) is a string in three parts separated by dots: <code>header.payload.signature</code>.</p>
+<ul>
+  <li>The <strong>payload</strong> is your data, e.g. <code>{ id: 2, role: 'user' }</code>. It is only <em>encoded</em>, not hidden: anyone can read it. <strong>Never put a password in it.</strong></li>
+  <li>The <strong>signature</strong> is made from the payload plus your secret (<code>JWT_SECRET</code> in <code>.env</code>). Change one letter of the payload and the signature no longer matches, so nobody can make themselves an admin by editing their token.</li>
+</ul>
+<pre><code class="language-javascript">const jwt = require('jsonwebtoken');
+
+// at login: make a token that expires in 1 hour
+const token = jwt.sign({ id: user.ID, role: user.ROLE }, process.env.JWT_SECRET, { expiresIn: '1h' });
+
+// on later requests: check it (throws an error if fake or expired)
+const data = jwt.verify(token, process.env.JWT_SECRET);   // → { id: 2, role: 'user', iat: …, exp: … }</code></pre>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 8b.1</span>
+  <p>Sign a token for <code>{ id: 7, role: 'user' }</code>, verify it and print the role. Then try a <em>forged</em> token (someone changed the payload) and print the error's <code>message</code> from a <code>catch</code>.</p>
+  <div class="runner" id="ex-jwt">
+<textarea data-file="main.js">
+const jwt = require('jsonwebtoken');
+const SECRET = 'a-long-random-secret';
+
+// TODO 1: const token = jwt.sign( ... the payload ..., SECRET, { expiresIn: '1h' });
+
+
+// TODO 2: const data = jwt.verify(token, SECRET);  then console.log(data.role)
+
+
+// An attacker swaps the middle part for their own payload { id: 7, role: 'admin' }:
+const fakePayload = btoa(JSON.stringify({ id: 7, role: 'admin' }));
+// TODO 3: build forged = first part + '.' + fakePayload + '.' + last part of token
+//         (hint: const parts = token.split('.'))
+//         then in try / catch: jwt.verify(forged, SECRET); in catch print error.message
+
+
+</textarea>
+<script type="text/plain" class="tests">
+_test('printed the role: user', () => _logs.some(l => l.text === 'user') || 'Printed: ' + _logs.map(l => l.text).join(' / '));
+_test('the forged token was rejected: printed "invalid signature"', () => _logs.some(l => l.text === 'invalid signature') || 'Printed: ' + _logs.map(l => l.text).join(' / '));
+</script>
+<script type="text/plain" class="solution">
+const jwt = require('jsonwebtoken');
+const SECRET = 'a-long-random-secret';
+
+const token = jwt.sign({ id: 7, role: 'user' }, SECRET, { expiresIn: '1h' });
+
+const data = jwt.verify(token, SECRET);
+console.log(data.role);
+
+const fakePayload = btoa(JSON.stringify({ id: 7, role: 'admin' }));
+const parts = token.split('.');
+const forged = parts[0] + '.' + fakePayload + '.' + parts[2];
+try {
+  jwt.verify(forged, SECRET);
+} catch (error) {
+  console.log(error.message);
+}
+</script>
+  </div>
+</div>
+<div class="callout note"><span class="label">About this simulator</span>
+<p>The practice boxes use a pretend <code>jsonwebtoken</code> with the same functions and the same error messages. The real package uses proper cryptography; your code is written exactly the same way.</p></div>
+
+<h2 id="cookie">3. Keep the token in a safe cookie</h2>
+<p>The server sends the token back in a cookie (Chapter 8), and the browser then sends it automatically with every request. The cookie <strong>options</strong> are what make it safe:</p>
+<pre><code class="language-javascript">res.cookie('token', token, {
+  httpOnly: true,            // page JavaScript can't read it
+  secure: true,              // only sent over HTTPS
+  sameSite: 'strict',        // not sent on requests started by OTHER websites
+  maxAge: 60 * 60 * 1000     // the browser deletes it after 1 hour (in milliseconds)
+});</code></pre>
+<table>
+  <thead><tr><th>Option</th><th>Blocks this attack</th></tr></thead>
+  <tbody>
+    <tr><td><code>httpOnly</code></td><td><strong>XSS</strong>: an attacker sneaks a script into a page. With httpOnly the script can't read the cookie, so it can't steal the login.</td></tr>
+    <tr><td><code>sameSite</code></td><td><strong>CSRF</strong>: another site tricks your browser into sending a request to your server. With sameSite the cookie isn't attached, so the request isn't logged in.</td></tr>
+    <tr><td><code>secure</code></td><td>someone on the same Wi-Fi reading the cookie from plain <code>http</code> traffic.</td></tr>
+    <tr><td><code>maxAge</code></td><td>a stolen or forgotten login working forever.</td></tr>
+  </tbody>
+</table>
+<div class="exercise">
+  <div class="quiz">
+    <p class="q">A script injected into your page runs <code>document.cookie</code>. Which option stops it from seeing the token?</p>
+    <div class="options">
+      <button data-why="sameSite is about requests coming from other websites, not scripts on your own page.">sameSite</button>
+      <button data-correct>httpOnly</button>
+      <button data-why="secure is about HTTPS, not about JavaScript reading it.">secure</button>
+    </div>
+    <div class="explain">httpOnly cookies are invisible to page JavaScript. The browser still sends them to the server.</div>
+  </div>
+</div>
+
+<h2 id="middleware">4. Middleware: code that runs before the route</h2>
+<p><strong>Middleware</strong> is a function that sits between the request arriving and your route. It gets <code>(req, res, next)</code> and must do one of two things:</p>
+<ul>
+  <li>call <code>next()</code>: “all good, carry on to the next function”, or</li>
+  <li>send a response (<code>res.status(401).json(...)</code>): “stop here”.</li>
+</ul>
+<p>You already use some: <code>express.json()</code> and <code>cookieParser()</code> are middleware. Put one on <strong>every</strong> route with <code>app.use(fn)</code>, or on <strong>one</strong> route by listing it before the handler: <code>app.get('/me', protect, handler)</code>.</p>
+<div class="callout analogy"><span class="label">The doorman</span>
+<p>Middleware is a doorman in front of a room. He checks you, then either lets you through (<code>next()</code>) or sends you away (a response). If he does neither, you stand at the door forever: the request never answers.</p></div>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 8b.2</span>
+  <p>Write a <code>logger</code> middleware that prints the method and path, like <code>GET /hello</code>, then lets the request continue. Use it on every route.</p>
+  <div class="runner" id="ex-logger" data-express data-entry="server.js">
+<textarea data-file="index.js">
+const express = require('express');
+const app = express();
+
+// TODO 1: write function logger(req, res, next)
+//         print req.method + ' ' + req.path, then call next()
+
+
+// TODO 2: use it for every route (before the routes!)
+
+
+app.get('/hello', (req, res) => res.json({ message: 'hi' }));
+
+module.exports = { app };
+</textarea>
+<textarea data-file="server.js" data-readonly>
+const { app } = require('./index.js');
+app.listen(5000, () => console.log('Server is running on port 5000'));
+</textarea>
+<script type="text/plain" class="tests">
+_test('GET /hello still answers 200 { message: "hi" }', async () => { const r = await _req('GET', '/hello'); _eq(r.status, 200, 'status'); return _eq(r.body, { message: 'hi' }, 'body'); });
+_test('the terminal shows "GET /hello"', async () => { await _req('GET', '/hello'); return _logs.some(l => l.text === 'GET /hello') || 'Printed: ' + _logs.map(l => l.text).join(' / '); });
+</script>
+<script type="text/plain" class="tries">
+GET /hello
+GET /nothing-here
+</script>
+<script type="text/plain" class="solution" data-file="index.js">
+const express = require('express');
+const app = express();
+
+function logger(req, res, next) {
+  console.log(req.method + ' ' + req.path);
+  next();
+}
+
+app.use(logger);
+
+app.get('/hello', (req, res) => res.json({ message: 'hi' }));
+
+module.exports = { app };
+</script>
+  </div>
+</div>
+
+<h2 id="protect">5. protect: only logged-in users get through</h2>
+<p>This middleware reads the token from the cookie and verifies it. If it's fine, it saves the user on <code>req.user</code> (so the route knows who's asking) and calls <code>next()</code>. If not, it answers <strong>401</strong>:</p>
+<pre><code class="language-javascript">function protect(req, res, next) {
+  const token = req.cookies.token;
+  if (!token) return res.status(401).json({ message: 'Please log in' });
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);   // { id, role, … }
+    next();
+  } catch (error) {
+    return res.status(401).json({ message: 'Your login has expired, please log in again' });
+  }
+}</code></pre>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 8b.3</span>
+  <p>Login already works and sets the cookie. Write <code>protect</code> in <code>middleware/auth.js</code>, and use it on <code>GET /me</code>. Try the request buttons: <code>/me</code> before login, then log in, then <code>/me</code> again. (All practice users have the password <code>Password1!</code>.)</p>
+  <div class="runner" id="ex-protect" data-express data-db data-entry="server.js">
+<textarea data-file="middleware/auth.js" data-todo>
+const jwt = require('jsonwebtoken');
+
+// TODO: write protect(req, res, next)
+// - token = req.cookies.token
+// - no token → 401 { message: 'Please log in' }
+// - try: req.user = jwt.verify(token, process.env.JWT_SECRET); next();
+// - catch → 401 { message: 'Your login has expired, please log in again' }
+
+
+module.exports = { protect };
+</textarea>
+<textarea data-file="index.js" data-todo>
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const { login } = require('./controllers/authController');
+const { protect } = require('./middleware/auth');
+
+const app = express();
+app.use(express.json());
+app.use(cookieParser());
+
+app.post('/auth/login', login);
+
+// TODO: put protect in front of this handler
+app.get('/me', (req, res) => {
+  res.json({ id: req.user.id, role: req.user.role });
+});
+
+module.exports = { app };
+</textarea>
+<textarea data-file="controllers/authController.js" data-readonly>
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const { db } = require('../db');
+
+const login = async (req, res) => {
+  const { email, password } = req.body;
+  try {
+    const [users] = await db.query('SELECT * FROM USERS WHERE EMAIL = ?', [email]);
+    const user = users[0];
+    if (!user || !(await bcrypt.compare(password, user.PASSWORD))) {
+      return res.status(401).json({ message: 'Wrong email or password' });
+    }
+    const token = jwt.sign({ id: user.ID, role: user.ROLE }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    res.cookie('token', token, { httpOnly: true, secure: true, sameSite: 'strict', maxAge: 60 * 60 * 1000 });
+    return res.status(200).json({ message: 'Logged in' });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: 'Database error' });
+  }
+};
+
+module.exports = { login };
+</textarea>
+<textarea data-file="db.js" data-readonly>
+const mysql = require('mysql2/promise');
+const dotenv = require('dotenv');
+dotenv.config();
+
+const db = mysql.createPool({
+  host: 'localhost',
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME
+});
+
+module.exports = { db };
+</textarea>
+<textarea data-file=".env" data-readonly>
+DB_USER=root
+DB_PASSWORD=secret
+DB_NAME=travel_db
+JWT_SECRET=practice-secret-change-me
+</textarea>
+<textarea data-file="server.js" data-readonly>
+const { app } = require('./index.js');
+app.listen(5000, () => console.log('Server is running on port 5000'));
+</textarea>
+<script type="text/plain" class="tests">
+_test('GET /me without logging in → 401', async () => _eq((await _req('GET', '/me')).status, 401, 'status'));
+_test('a garbage cookie → 401 (not a crash)', async () => { const r = await _req('GET', '/me', undefined, { cookie: 'token=abc.def.ghi' }); return _eq(r.status, 401, 'status'); });
+_test('wrong password → 401 and no cookie', async () => { const r = await _req('POST', '/auth/login', JSON.stringify({ email: 'omar@mail.com', password: 'nope' })); return _eq(r.status, 401, 'status'); });
+_test('log in as omar, then GET /me → 200 { id: 2, role: "user" }', async () => { const l = await _req('POST', '/auth/login', JSON.stringify({ email: 'omar@mail.com', password: 'Password1!' })); _eq(l.status, 200, 'login status'); const r = await _req('GET', '/me'); _eq(r.status, 200, '/me status'); return _eq(r.body, { id: 2, role: 'user' }, '/me body'); });
+</script>
+<script type="text/plain" class="tries">
+GET /me
+POST /auth/login {"email": "omar@mail.com", "password": "Password1!"}
+GET /me
+</script>
+<script type="text/plain" class="solution" data-file="middleware/auth.js">
+const jwt = require('jsonwebtoken');
+
+function protect(req, res, next) {
+  const token = req.cookies.token;
+  if (!token) return res.status(401).json({ message: 'Please log in' });
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch (error) {
+    return res.status(401).json({ message: 'Your login has expired, please log in again' });
+  }
+}
+
+module.exports = { protect };
+</script>
+<script type="text/plain" class="solution" data-file="index.js">
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const { login } = require('./controllers/authController');
+const { protect } = require('./middleware/auth');
+
+const app = express();
+app.use(express.json());
+app.use(cookieParser());
+
+app.post('/auth/login', login);
+
+app.get('/me', protect, (req, res) => {
+  res.json({ id: req.user.id, role: req.user.role });
+});
+
+module.exports = { app };
+</script>
+  </div>
+</div>
+
+<h2 id="roles">6. Roles: 401 vs 403</h2>
+<p>Some routes are for admins only. That's a second middleware, placed <strong>after</strong> <code>protect</code> (it needs <code>req.user</code>):</p>
+<pre><code class="language-javascript">function restrictTo(...roles) {             // restrictTo('admin') makes a middleware
+  return (req, res, next) =&gt; {
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'You are not allowed to do this' });
+    }
+    next();
+  };
+}
+
+app.delete('/trips/:id', protect, restrictTo('admin'), deleteTrip);</code></pre>
+<table>
+  <thead><tr><th>Code</th><th>Means</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><strong>401</strong> Unauthorized</td><td>“I don't know who you are”</td><td>no token, fake token, expired token</td></tr>
+    <tr><td><strong>403</strong> Forbidden</td><td>“I know who you are, and you're not allowed”</td><td>a normal user calling an admin route</td></tr>
+  </tbody>
+</table>
+<div class="callout warn"><span class="label">Check on the server, always</span>
+<p>Hiding the “Delete” button from normal users in the website is nice, but it's <strong>not</strong> security: anyone can send the request with Postman. The <code>restrictTo</code> check on the server is what actually protects the route.</p></div>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 8b.4</span>
+  <p>Write <code>restrictTo</code> and use it so only admins can <code>DELETE /trips/:id</code>. In the practice database <strong>sara</strong> is the admin and <strong>omar</strong> is a normal user.</p>
+  <div class="runner" id="ex-roles" data-express data-db data-entry="server.js">
+<textarea data-file="middleware/auth.js" data-todo>
+const jwt = require('jsonwebtoken');
+
+function protect(req, res, next) {
+  const token = req.cookies.token;
+  if (!token) return res.status(401).json({ message: 'Please log in' });
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch (error) {
+    return res.status(401).json({ message: 'Your login has expired, please log in again' });
+  }
+}
+
+// TODO: write restrictTo(...roles) → returns a middleware
+//       role not in the list → 403 { message: 'You are not allowed to do this' }, otherwise next()
+
+
+module.exports = { protect, restrictTo };
+</textarea>
+<textarea data-file="index.js" data-todo>
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const { login } = require('./controllers/authController');
+const { protect, restrictTo } = require('./middleware/auth');
+const { db } = require('./db');
+
+const app = express();
+app.use(express.json());
+app.use(cookieParser());
+
+app.post('/auth/login', login);
+
+// TODO: only logged-in ADMINS may delete
+app.delete('/trips/:id', async (req, res) => {
+  await db.query('DELETE FROM REVIEWS WHERE TRIP_ID = ?', [req.params.id]);   // its reviews point at it, so they go first
+  const [result] = await db.query('DELETE FROM TRIPS WHERE ID = ?', [req.params.id]);
+  if (result.affectedRows === 0) return res.status(404).json({ message: 'Trip not found' });
+  res.json({ message: 'Trip deleted' });
+});
+
+module.exports = { app };
+</textarea>
+<textarea data-file="controllers/authController.js" data-readonly>
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const { db } = require('../db');
+
+const login = async (req, res) => {
+  const { email, password } = req.body;
+  try {
+    const [users] = await db.query('SELECT * FROM USERS WHERE EMAIL = ?', [email]);
+    const user = users[0];
+    if (!user || !(await bcrypt.compare(password, user.PASSWORD))) {
+      return res.status(401).json({ message: 'Wrong email or password' });
+    }
+    const token = jwt.sign({ id: user.ID, role: user.ROLE }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    res.cookie('token', token, { httpOnly: true, secure: true, sameSite: 'strict', maxAge: 60 * 60 * 1000 });
+    return res.status(200).json({ message: 'Logged in' });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: 'Database error' });
+  }
+};
+
+module.exports = { login };
+</textarea>
+<textarea data-file="db.js" data-readonly>
+const mysql = require('mysql2/promise');
+const dotenv = require('dotenv');
+dotenv.config();
+
+const db = mysql.createPool({
+  host: 'localhost',
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME
+});
+
+module.exports = { db };
+</textarea>
+<textarea data-file=".env" data-readonly>
+DB_USER=root
+DB_PASSWORD=secret
+DB_NAME=travel_db
+JWT_SECRET=practice-secret-change-me
+</textarea>
+<textarea data-file="server.js" data-readonly>
+const { app } = require('./index.js');
+app.listen(5000, () => console.log('Server is running on port 5000'));
+</textarea>
+<script type="text/plain" class="tests">
+_test('not logged in: DELETE /trips/1 → 401', async () => _eq((await _req('DELETE', '/trips/1')).status, 401, 'status'));
+_test('logged in as omar (user): DELETE /trips/1 → 403, and the trip is still there', async () => { await _req('POST', '/auth/login', JSON.stringify({ email: 'omar@mail.com', password: 'Password1!' })); _eq((await _req('DELETE', '/trips/1')).status, 403, 'status'); return _eq(_db('SELECT COUNT(*) AS N FROM TRIPS WHERE ID = 1')[0].N, 1, 'trip 1 rows'); });
+_test('logged in as sara (admin): DELETE /trips/1 → 200', async () => { await _req('POST', '/auth/login', JSON.stringify({ email: 'sara@mail.com', password: 'Password1!' })); return _eq((await _req('DELETE', '/trips/1')).status, 200, 'status'); });
+</script>
+<script type="text/plain" class="tries">
+DELETE /trips/2
+POST /auth/login {"email": "omar@mail.com", "password": "Password1!"}
+DELETE /trips/2
+POST /auth/login {"email": "sara@mail.com", "password": "Password1!"}
+DELETE /trips/2
+</script>
+<script type="text/plain" class="solution" data-file="middleware/auth.js">
+const jwt = require('jsonwebtoken');
+
+function protect(req, res, next) {
+  const token = req.cookies.token;
+  if (!token) return res.status(401).json({ message: 'Please log in' });
+  try {
+    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    next();
+  } catch (error) {
+    return res.status(401).json({ message: 'Your login has expired, please log in again' });
+  }
+}
+
+function restrictTo(...roles) {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'You are not allowed to do this' });
+    }
+    next();
+  };
+}
+
+module.exports = { protect, restrictTo };
+</script>
+<script type="text/plain" class="solution" data-file="index.js">
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const { login } = require('./controllers/authController');
+const { protect, restrictTo } = require('./middleware/auth');
+const { db } = require('./db');
+
+const app = express();
+app.use(express.json());
+app.use(cookieParser());
+
+app.post('/auth/login', login);
+
+app.delete('/trips/:id', protect, restrictTo('admin'), async (req, res) => {
+  await db.query('DELETE FROM REVIEWS WHERE TRIP_ID = ?', [req.params.id]);   // its reviews point at it, so they go first
+  const [result] = await db.query('DELETE FROM TRIPS WHERE ID = ?', [req.params.id]);
+  if (result.affectedRows === 0) return res.status(404).json({ message: 'Trip not found' });
+  res.json({ message: 'Trip deleted' });
+});
+
+module.exports = { app };
+</script>
+  </div>
+</div>
+
+<h2 id="logout">7. Logging out</h2>
+<p>With tokens, the server stores nothing, so “logging out” means telling the browser to throw the cookie away:</p>
+<pre><code class="language-javascript">const logout = (req, res) =&gt; {
+  res.clearCookie('token', { httpOnly: true, secure: true, sameSite: 'strict' });
+  res.status(200).json({ message: 'Logged out' });
+};</code></pre>
+<p>One honest limit: if someone had <em>copied</em> the token before, it keeps working until it expires. That's why tokens should be short-lived (<code>expiresIn: '1h'</code>, not <code>'30d'</code>).</p>
+
+<h2 id="logging">8. Logging logins, and slowing down password guessing</h2>
+<p>Write every login attempt to a table, worked or not, so an admin can spot someone guessing passwords. Record <strong>who they tried</strong>, <strong>success or failure</strong>, the <strong>IP address</strong> (<code>req.ip</code>) and the <strong>time</strong>, and <strong>never the password</strong>, not even a wrong one (it's often a typo of the real one).</p>
+<pre><code class="language-sql">CREATE TABLE IF NOT EXISTS LOGIN_LOGS (
+  ID         INT AUTO_INCREMENT PRIMARY KEY,
+  EMAIL      VARCHAR(255) NOT NULL,
+  SUCCESS    BOOLEAN NOT NULL,
+  IP_ADDRESS VARCHAR(45) NOT NULL,          -- 45 characters fits IPv6 addresses too
+  CREATED_AT DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+)</code></pre>
+<pre><code class="language-javascript">await db.query('INSERT INTO LOGIN_LOGS (EMAIL, SUCCESS, IP_ADDRESS) VALUES (?, ?, ?)', [email, false, req.ip]);</code></pre>
+<p>To slow guessing down, the <code>express-rate-limit</code> package (it needs an <code>npm install</code>) lets each IP address try only a few times per window:</p>
+<pre><code class="language-javascript">const rateLimit = require('express-rate-limit');
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, message: 'Too many attempts, try again later' });
+app.post('/auth/login', loginLimiter, login);   // it's just another middleware!</code></pre>
+
+<h2 id="summary">Summary</h2>
+<ul>
+  <li>A <strong>JWT</strong> is a signed note (readable, not secret) saying who the user is. Sign at login, verify on every request. The secret lives in <code>.env</code>.</li>
+  <li>Send it in a cookie with <strong>httpOnly</strong> (blocks XSS stealing), <strong>sameSite</strong> (blocks CSRF), <strong>secure</strong> and <strong>maxAge</strong>.</li>
+  <li><strong>Middleware</strong> = <code>(req, res, next)</code>: call <code>next()</code> or send a response, never neither.</li>
+  <li><code>protect</code> → <strong>401</strong> if not logged in. <code>restrictTo('admin')</code> → <strong>403</strong> if logged in but not allowed.</li>
+  <li>Log every login attempt (never the password), and rate-limit the login route.</li>
+</ul>
+<div class="quiz">
+  <p class="q">A logged-in normal user calls an admin-only route. Which status should they get?</p>
+  <div class="options">
+    <button data-why="401 means we don't know who they are. Here we do: they're logged in.">401</button>
+    <button data-correct>403</button>
+    <button data-why="404 would hide the route, but the honest answer is 'not allowed'.">404</button>
+  </div>
+  <div class="explain">They proved who they are (so not 401), but their role isn't allowed: 403 Forbidden.</div>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

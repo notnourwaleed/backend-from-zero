@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keeping data correct · Backend from Zero</title>
+<meta name="description" content="Database constraints, safe defaults, storing facts once, race conditions, atomic updates and transactions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('bfz-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-page="06b-data-safety.html">
+<main>
+<div class="kicker">Chapter 6b · after SQL basics</div>
+<h1>Keeping data correct</h1>
+<p class="lead">Your code will have bugs, and two people will click the same button at the same moment. This chapter is about making the <strong>database itself</strong> refuse bad data, and about the classic bug where two requests “race” each other. The examples use a small concert-ticket shop.</p>
+
+<h2 id="constraints">1. Rules the database enforces for you</h2>
+<p>When you write <code>CREATE TABLE</code>, each column can carry rules (called <strong>constraints</strong>). MySQL checks them on <em>every</em> insert and update, whoever sends it, so a bug in your JavaScript can't sneak bad data in.</p>
+<table>
+  <thead><tr><th>Rule</th><th>Means</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td><code>NOT NULL</code></td><td>can't be left empty</td><td><code>NAME VARCHAR(100) NOT NULL</code></td></tr>
+    <tr><td><code>UNIQUE</code></td><td>no two rows may have the same value</td><td><code>EMAIL VARCHAR(255) UNIQUE</code></td></tr>
+    <tr><td><code>DEFAULT x</code></td><td>the value used when nobody gives one</td><td><code>ROLE … DEFAULT 'user'</code></td></tr>
+    <tr><td><code>ENUM(…)</code></td><td>only these exact words are allowed</td><td><code>STATUS ENUM('open', 'closed')</code></td></tr>
+    <tr><td><code>CHECK (…)</code></td><td>any true/false rule you like</td><td><code>CHECK (SEATS_LEFT &gt;= 0)</code></td></tr>
+    <tr><td><code>FOREIGN KEY</code></td><td>must point at a row that really exists</td><td><code>FOREIGN KEY (USER_ID) REFERENCES USERS(ID)</code></td></tr>
+  </tbody>
+</table>
+<p>Run this, then remove the <code>--</code> in front of <strong>one</strong> bad line at a time and run again. Read each red error: that's MySQL protecting the table.</p>
+<div class="exercise">
+  <span class="ex-tag">Try it 6b.1</span>
+  <div class="sqlbox" id="sql-constraints">
+<textarea>
+CREATE TABLE CONCERTS (
+  ID         INT AUTO_INCREMENT PRIMARY KEY,
+  BAND       VARCHAR(100) NOT NULL,
+  SEATS_LEFT INT NOT NULL DEFAULT 0,
+  STATUS     ENUM('on_sale', 'sold_out', 'cancelled') NOT NULL DEFAULT 'on_sale',
+  CHECK (SEATS_LEFT >= 0)
+);
+
+INSERT INTO CONCERTS (BAND, SEATS_LEFT) VALUES ('The Ducks', 3);
+INSERT INTO CONCERTS (BAND) VALUES ('Quiet Club');      -- SEATS_LEFT and STATUS use their DEFAULT
+
+-- Bad lines: remove the -- in front of ONE of them, run, read the error, then put it back
+-- INSERT INTO CONCERTS (SEATS_LEFT) VALUES (10);                       -- no BAND
+-- INSERT INTO CONCERTS (BAND, SEATS_LEFT) VALUES ('Owls', -5);         -- negative seats
+-- INSERT INTO CONCERTS (BAND, STATUS) VALUES ('Owls', 'maybe');        -- not one of the ENUM words
+
+SELECT * FROM CONCERTS;
+</textarea>
+  </div>
+</div>
+<div class="callout note"><span class="label">But my code already checks that!</span>
+<p>Good, keep that too. Your code check is what gives the user a friendly message (“Sorry, sold out”). The database rule is the <strong>safety net</strong> underneath, for when the code has a bug. Two layers is called <strong>defence in depth</strong>.</p></div>
+
+<h2 id="defaults">2. Safe defaults</h2>
+<p>A <code>DEFAULT</code> is what happens when someone <em>forgets</em> to send a value, or leaves it out on purpose. So choose the default that does the <strong>least damage</strong>:</p>
+<ul>
+  <li><code>ROLE … DEFAULT 'user'</code>, never <code>'admin'</code>: if a sign-up request leaves the role out, the worst case is a normal account. This idea is called <strong>least privilege</strong>: give the smallest power by default, and give more on purpose.</li>
+  <li>If something needs approval, start it as <code>'pending'</code>, not <code>'approved'</code>. If the code forgets to set it, the thing waits instead of slipping through. This is called <strong>fail-safe</strong>.</li>
+</ul>
+<div class="exercise">
+  <div class="quiz">
+    <p class="q">A refund request table has <code>STATUS ENUM('pending', 'paid', 'refused')</code>. Which default is safest?</p>
+    <div class="options">
+      <button data-correct>DEFAULT 'pending'</button>
+      <button data-why="Then any request the code forgets to check is paid out automatically.">DEFAULT 'paid'</button>
+      <button data-why="Not dangerous, but it silently refuses real requests. Pending lets a person decide.">DEFAULT 'refused'</button>
+    </div>
+    <div class="explain">“Pending” means: nothing happens until someone decides. Forgetting to set the status can't cost money.</div>
+  </div>
+</div>
+
+<h2 id="once">3. Store each fact once</h2>
+<p>Don't save something you can <strong>calculate</strong> from what you already have. If an order has lines (2 × €5, 1 × €8), don't also store a <code>TOTAL</code> column: one day a line changes, nobody updates the total, and now the two disagree. Work the total out when you need it:</p>
+<pre><code class="language-sql">SELECT ORDER_ID, SUM(QUANTITY * PRICE) AS TOTAL
+FROM ORDER_LINES
+GROUP BY ORDER_ID;</code></pre>
+<p>Keeping each fact in one place is the main idea behind <strong>normalisation</strong>. The same goes for things like “is it late?”: store the <em>due date</em>, and compare it with today's date when you read it, instead of storing a “late” flag that goes out of date at midnight.</p>
+
+<h2 id="race">4. Race conditions: two clicks at the same moment</h2>
+<p>There are 2 seats left. Three people press “Buy” at the same moment. Here's the obvious code:</p>
+<pre><code class="language-javascript">const [rows] = await db.query('SELECT SEATS_LEFT FROM CONCERTS WHERE ID = 1');   // 1. read
+if (rows[0].SEATS_LEFT &lt; 1) return 'sold out';                                  // 2. check
+await db.query('UPDATE CONCERTS SET SEATS_LEFT = ? WHERE ID = 1', [rows[0].SEATS_LEFT - 1]);  // 3. write</code></pre>
+<p>Each <code>await</code> is a moment where <em>other</em> requests get to run. So all three read “2”, all three pass the check, and all three write “1”. Three tickets sold, one seat “left”. The requests <strong>raced</strong> each other, and that's why this bug is called a <strong>race condition</strong>. It never shows up when you test alone, only when real people use it.</p>
+<div class="callout warn"><span class="label">A delay doesn't fix it</span>
+<p>Adding a random wait before each request only makes the collision rarer, not impossible, and it makes every request slower. The real fix is to stop doing read → check → write as three separate steps.</p></div>
+<p>The fix: put the check <strong>inside</strong> the UPDATE, so it's one single step:</p>
+<pre><code class="language-sql">UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1
+WHERE ID = 1 AND SEATS_LEFT &gt;= 1;</code></pre>
+<p>“Take one away, <em>but only if</em> at least one is left.” While MySQL runs an UPDATE on a row, it <strong>locks</strong> that row, so other updates to it wait in line. The answer tells you what happened: <code>result.affectedRows</code> is <code>1</code> if a seat was taken, <code>0</code> if the condition was false (sold out). Your code checks that number and sends the friendly message.</p>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 6b.2</span>
+  <p>Write <strong>one</strong> UPDATE that sells one seat of concert 1 only if a seat is left. It's written twice to act like two buyers. With 1 seat left, the first must take it and the second must change nothing, with no error.</p>
+  <div class="sqlbox" id="sql-atomic" data-solution="CREATE TABLE CONCERTS (ID INT AUTO_INCREMENT PRIMARY KEY, BAND VARCHAR(100) NOT NULL, SEATS_LEFT INT NOT NULL, CHECK (SEATS_LEFT &gt;= 0)); INSERT INTO CONCERTS (BAND, SEATS_LEFT) VALUES ('The Ducks', 1); UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1 WHERE ID = 1 AND SEATS_LEFT &gt;= 1; UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1 WHERE ID = 1 AND SEATS_LEFT &gt;= 1;" data-check="SELECT * FROM CONCERTS">
+<textarea>
+CREATE TABLE CONCERTS (
+  ID INT AUTO_INCREMENT PRIMARY KEY,
+  BAND VARCHAR(100) NOT NULL,
+  SEATS_LEFT INT NOT NULL,
+  CHECK (SEATS_LEFT >= 0)
+);
+INSERT INTO CONCERTS (BAND, SEATS_LEFT) VALUES ('The Ducks', 1);
+
+-- buyer 1 (fix this line):
+UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1 WHERE ID = 1;
+-- buyer 2 (make it the same as buyer 1):
+UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1 WHERE ID = 1;
+</textarea>
+  </div>
+</div>
+
+<p>Now see the race happen in JavaScript, and fix it. <code>Promise.all</code> (Chapter 5b) starts three buyers at the same time.</p>
+<div class="exercise">
+  <span class="ex-tag bug">Spot the bug 6b.3</span>
+  <p>Run it first: three buyers get a ticket from 2 seats. Then rewrite <code>buyTicket</code> with one atomic UPDATE and <code>affectedRows</code>.</p>
+  <div class="runner" id="ex-race" data-db>
+<textarea data-file="main.js">
+const mysql = require('mysql2/promise');
+const db = mysql.createPool({ host: 'localhost', user: 'root', password: 'secret', database: 'shop_db' });
+
+async function buyTicket(name) {
+  const [rows] = await db.query('SELECT SEATS_LEFT FROM CONCERTS WHERE ID = 1');
+  if (rows[0].SEATS_LEFT < 1) return name + ': sold out';
+  await db.query('UPDATE CONCERTS SET SEATS_LEFT = ? WHERE ID = 1', [rows[0].SEATS_LEFT - 1]);
+  return name + ': got a ticket';
+}
+
+async function main() {
+  await db.query('CREATE TABLE CONCERTS (ID INT AUTO_INCREMENT PRIMARY KEY, SEATS_LEFT INT NOT NULL, CHECK (SEATS_LEFT >= 0))');
+  await db.query('INSERT INTO CONCERTS (SEATS_LEFT) VALUES (2)');
+
+  const answers = await Promise.all([buyTicket('ana'), buyTicket('ben'), buyTicket('cai')]);
+  console.log(answers);
+
+  const [after] = await db.query('SELECT SEATS_LEFT FROM CONCERTS WHERE ID = 1');
+  console.log('seats left:', after[0].SEATS_LEFT);
+}
+
+main();
+</textarea>
+<script type="text/plain" class="tests">
+_test('exactly 2 people got a ticket and 1 was told "sold out"', async () => { await new Promise(r => setTimeout(r, 150)); const line = (_logs.find(l => l.text.includes('ana')) || {}).text || ''; const got = (line.match(/got a ticket/g) || []).length, out = (line.match(/sold out/g) || []).length; return (got === 2 && out === 1) || 'got a ticket: ' + got + ', sold out: ' + out; });
+_test('seats left ends at 0', async () => _eq(_db('SELECT SEATS_LEFT FROM CONCERTS WHERE ID = 1')[0].SEATS_LEFT, 0, 'SEATS_LEFT'));
+</script>
+<script type="text/plain" class="solution">
+const mysql = require('mysql2/promise');
+const db = mysql.createPool({ host: 'localhost', user: 'root', password: 'secret', database: 'shop_db' });
+
+async function buyTicket(name) {
+  const [result] = await db.query(
+    'UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1 WHERE ID = 1 AND SEATS_LEFT >= 1'
+  );
+  if (result.affectedRows === 0) return name + ': sold out';
+  return name + ': got a ticket';
+}
+
+async function main() {
+  await db.query('CREATE TABLE CONCERTS (ID INT AUTO_INCREMENT PRIMARY KEY, SEATS_LEFT INT NOT NULL, CHECK (SEATS_LEFT >= 0))');
+  await db.query('INSERT INTO CONCERTS (SEATS_LEFT) VALUES (2)');
+
+  const answers = await Promise.all([buyTicket('ana'), buyTicket('ben'), buyTicket('cai')]);
+  console.log(answers);
+
+  const [after] = await db.query('SELECT SEATS_LEFT FROM CONCERTS WHERE ID = 1');
+  console.log('seats left:', after[0].SEATS_LEFT);
+}
+
+main();
+</script>
+  </div>
+</div>
+
+<h2 id="transactions">5. Transactions: all the steps, or none of them</h2>
+<p>Buying a ticket is really two writes: take a seat <em>and</em> save the order. What if the first works and the second fails (bad data, server crash)? A seat is gone and nobody has an order. A <strong>transaction</strong> groups steps so they either <strong>all</strong> happen or <strong>none</strong> do:</p>
+<pre><code class="language-javascript">const conn = await db.getConnection();      // borrow ONE connection from the pool
+try {
+  await conn.beginTransaction();             // start: nothing is final yet
+  await conn.query('UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1 WHERE ID = ? AND SEATS_LEFT &gt;= 1', [id]);
+  await conn.query('INSERT INTO ORDERS (CONCERT_ID, BUYER) VALUES (?, ?)', [id, buyer]);
+  await conn.commit();                       // both worked: make them final
+} catch (error) {
+  await conn.rollback();                     // something failed: undo EVERYTHING since beginTransaction
+  throw error;
+} finally {
+  conn.release();                            // give the connection back to the pool, always
+}</code></pre>
+<ul>
+  <li><code>getConnection()</code>: all steps of a transaction must use the <strong>same</strong> connection, so you borrow one.</li>
+  <li><code>commit()</code> = “save for real”. <code>rollback()</code> = “pretend none of it happened”.</li>
+  <li><code>finally</code> + <code>release()</code>: if you forget it, the pool runs out of connections and the server freezes.</li>
+</ul>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 6b.4</span>
+  <p>The order INSERT fails here (the buyer name is missing, and it's <code>NOT NULL</code>). Wrap the two writes in a transaction so the seat is <strong>given back</strong> when that happens.</p>
+  <div class="runner" id="ex-transaction" data-db>
+<textarea data-file="main.js">
+const mysql = require('mysql2/promise');
+const db = mysql.createPool({ host: 'localhost', user: 'root', password: 'secret', database: 'shop_db' });
+
+async function buy(buyer) {
+  // TODO: borrow a connection, beginTransaction, commit / rollback, release in finally
+  await db.query('UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1 WHERE ID = 1 AND SEATS_LEFT >= 1');
+  await db.query('INSERT INTO ORDERS (CONCERT_ID, BUYER) VALUES (1, ?)', [buyer]);
+  return 'order saved';
+}
+
+async function main() {
+  await db.query('CREATE TABLE CONCERTS (ID INT AUTO_INCREMENT PRIMARY KEY, SEATS_LEFT INT NOT NULL)');
+  await db.query('CREATE TABLE ORDERS (ID INT AUTO_INCREMENT PRIMARY KEY, CONCERT_ID INT NOT NULL, BUYER VARCHAR(50) NOT NULL)');
+  await db.query('INSERT INTO CONCERTS (SEATS_LEFT) VALUES (5)');
+
+  console.log(await buy('ana'));
+  try {
+    await buy(null);                       // this order fails
+  } catch (error) {
+    console.log('order failed:', error.message);
+  }
+  const [rows] = await db.query('SELECT SEATS_LEFT FROM CONCERTS WHERE ID = 1');
+  console.log('seats left:', rows[0].SEATS_LEFT);
+}
+
+main();
+</textarea>
+<script type="text/plain" class="tests">
+_test("ana's order is saved (1 row in ORDERS)", async () => { await new Promise(r => setTimeout(r, 150)); return _eq(_db('SELECT COUNT(*) AS N FROM ORDERS')[0].N, 1, 'orders'); });
+_test('the failed order gave its seat back: 4 seats left', () => _eq(_db('SELECT SEATS_LEFT FROM CONCERTS WHERE ID = 1')[0].SEATS_LEFT, 4, 'SEATS_LEFT'));
+_test('buy() uses beginTransaction, commit, rollback and release', () => { const s = String(buy); const miss = ['beginTransaction', 'commit', 'rollback', 'release'].filter(w => !s.includes(w)); return !miss.length || 'missing: ' + miss.join(', '); });
+</script>
+<script type="text/plain" class="solution">
+const mysql = require('mysql2/promise');
+const db = mysql.createPool({ host: 'localhost', user: 'root', password: 'secret', database: 'shop_db' });
+
+async function buy(buyer) {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query('UPDATE CONCERTS SET SEATS_LEFT = SEATS_LEFT - 1 WHERE ID = 1 AND SEATS_LEFT >= 1');
+    await conn.query('INSERT INTO ORDERS (CONCERT_ID, BUYER) VALUES (1, ?)', [buyer]);
+    await conn.commit();
+    return 'order saved';
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}
+
+async function main() {
+  await db.query('CREATE TABLE CONCERTS (ID INT AUTO_INCREMENT PRIMARY KEY, SEATS_LEFT INT NOT NULL)');
+  await db.query('CREATE TABLE ORDERS (ID INT AUTO_INCREMENT PRIMARY KEY, CONCERT_ID INT NOT NULL, BUYER VARCHAR(50) NOT NULL)');
+  await db.query('INSERT INTO CONCERTS (SEATS_LEFT) VALUES (5)');
+
+  console.log(await buy('ana'));
+  try {
+    await buy(null);
+  } catch (error) {
+    console.log('order failed:', error.message);
+  }
+  const [rows] = await db.query('SELECT SEATS_LEFT FROM CONCERTS WHERE ID = 1');
+  console.log('seats left:', rows[0].SEATS_LEFT);
+}
+
+main();
+</script>
+  </div>
+</div>
+
+<h2 id="summary">Summary</h2>
+<ul>
+  <li><strong>Constraints</strong> (<code>NOT NULL</code>, <code>UNIQUE</code>, <code>DEFAULT</code>, <code>ENUM</code>, <code>CHECK</code>, <code>FOREIGN KEY</code>) make the database refuse bad data, even from buggy code.</li>
+  <li>Pick <strong>safe defaults</strong>: least privilege, fail-safe.</li>
+  <li><strong>Store each fact once</strong>; calculate the rest when you read it.</li>
+  <li>Read → check → write is a <strong>race condition</strong>. Put the check inside the UPDATE and look at <code>affectedRows</code>.</li>
+  <li>Several writes that belong together go in a <strong>transaction</strong>: commit if all worked, rollback if anything failed, release in <code>finally</code>.</li>
+</ul>
+<div class="quiz">
+  <p class="q">An atomic <code>UPDATE … WHERE SEATS_LEFT &gt;= 1</code> returns <code>affectedRows: 0</code>. What does that mean?</p>
+  <div class="options">
+    <button data-why="An SQL error would throw, not return 0.">The SQL had an error</button>
+    <button data-correct>No seat was left, so nothing changed: tell the user it's sold out</button>
+    <button data-why="0 rows changed means the seat count was NOT lowered.">A seat was sold</button>
+  </div>
+  <div class="explain">The WHERE was false for that row, so the UPDATE changed nothing. That's your signal to answer “sold out”.</div>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

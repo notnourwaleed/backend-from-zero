@@ -16,26 +16,22 @@
   <section class="hero home-hero">
     <div class="kicker">Node.js · Express · MySQL</div>
     <h1>Backend from Zero</h1>
-    <p class="lead">Learn how to build a real backend API in JavaScript, step by step, with no experience needed. Choose where you want to go.</p>
+    <p class="lead">Learn how to build a real backend API in JavaScript, step by step, with no experience needed. Every lesson is a box below: click one to open it, or click a section inside it to go straight there.</p>
+    <div class="home-actions">
+      <a class="btn" href="start.html" id="lessons-go">Start here →</a>
+      <button class="btn ghost" type="button" id="home-jump">🔍 Search all lessons</button>
+    </div>
+    <p class="nav-tip">Keys: <kbd>Ctrl</kbd> + <kbd>K</kbd> or <kbd>/</kbd> search · <kbd>[</kbd> <kbd>]</kbd> previous / next chapter · <kbd>P</kbd> <kbd>N</kbd> previous / next exercise. Your progress is saved <strong>in this browser only</strong>.</p>
   </section>
 
+  <div class="board-head">
+    <h2 id="lessons">Lessons</h2>
+    <span class="board-stats" id="board-stats"></span>
+  </div>
+  <div class="board" id="lesson-board"></div>
+
+  <h2 id="more">More</h2>
   <div class="home-tiles" id="home-tiles">
-    <a class="home-tile big" href="start.html" id="tile-lessons">
-      <span class="ht-icon">📚</span>
-      <span class="ht-title">Lessons</span>
-      <span class="ht-desc">Chapters 0 to 9: setup, JavaScript, Express, MySQL, security. A teacher voice explains each step, or you can read.</span>
-      <span class="ht-go" id="lessons-go">Start here →</span>
-    </a>
-    <a class="home-tile" href="course-project.html">
-      <span class="ht-icon">🧩</span>
-      <span class="ht-title">The lecture project</span>
-      <span class="ht-desc">The exact project from class, built file by file in its final form.</span>
-    </a>
-    <a class="home-tile" href="game.html">
-      <span class="ht-icon">🎮</span>
-      <span class="ht-title">Code games</span>
-      <span class="ht-desc">Packet Bot: drive a robot with JavaScript. Card table: put the right answer card on the table.</span>
-    </a>
     <a class="home-tile" href="playground.html">
       <span class="ht-icon">▶</span>
       <span class="ht-title">Playground</span>
@@ -46,11 +42,12 @@
       <span class="ht-title">Cheat sheet &amp; errors</span>
       <span class="ht-desc">Copy-ready patterns, and what every common error message means.</span>
     </a>
+    <a class="home-tile" href="game.html">
+      <span class="ht-icon">🎮</span>
+      <span class="ht-title">Code games</span>
+      <span class="ht-desc">Packet Bot: drive a robot with JavaScript. Card table: put the right answer card on the table.</span>
+    </a>
   </div>
-
-  <h2>All chapters</h2>
-  <p>Go in order: each chapter uses the ones before it. Your progress and code are saved <strong>in this browser only</strong>.</p>
-  <div class="cards" id="chapter-cards"></div>
 </main>
 <script src="assets/app.js"></script>
 </body>

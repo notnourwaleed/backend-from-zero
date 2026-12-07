@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git &amp; GitHub · Backend from Zero</title>
+<meta name="description" content="Save your work with Git: .gitignore, commits from VS Code, pushing to GitHub, fixing sign-in errors, branches and pull requests.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('bfz-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body data-page="00b-git-github.html">
+<main>
+<div class="kicker">Chapter 0b · do this before you write any code</div>
+<h1>Git &amp; GitHub: save your work properly</h1>
+<p class="lead"><strong>Git</strong> takes snapshots of your project so you can see what changed and go back. <strong>GitHub</strong> is a website that keeps a copy of those snapshots online. Many courses want your code on GitHub with a history that shows how you built it, so set this up on day one.</p>
+
+<h2 id="words">1. The words you'll hear</h2>
+<table>
+  <thead><tr><th>Word</th><th>Means</th></tr></thead>
+  <tbody>
+    <tr><td><strong>repository</strong> (repo)</td><td>a project folder that Git is tracking</td></tr>
+    <tr><td><strong>commit</strong></td><td>one saved snapshot, with a message saying what changed</td></tr>
+    <tr><td><strong>staging</strong></td><td>choosing which changed files go into the next commit</td></tr>
+    <tr><td><strong>branch</strong></td><td>a separate line of work, so you can try something without touching the main version</td></tr>
+    <tr><td><strong>remote</strong> / <code>origin</code></td><td>the copy on GitHub; <code>origin</code> is the usual nickname for it</td></tr>
+    <tr><td><strong>push</strong> / <strong>pull</strong></td><td>upload your commits to GitHub / download new ones from it</td></tr>
+    <tr><td><strong>pull request</strong> (PR)</td><td>a request on GitHub to merge one branch into another, where the changes can be reviewed</td></tr>
+  </tbody>
+</table>
+<div class="callout analogy"><span class="label">Save points in a game</span>
+<p>A commit is a save point. You can always load an old one. Pushing is copying your save points to the cloud, so a broken laptop doesn't lose them.</p></div>
+
+<h2 id="setup">2. One-time setup</h2>
+<p>Check Git is installed, then tell it your name and email. Use the <strong>same email as your GitHub account</strong>, so GitHub links the commits to you:</p>
+<pre><code class="language-bash">git --version
+git config --global user.name "your-github-username"
+git config --global user.email "you@example.com"</code></pre>
+<p>In a new, empty project folder (open it in VS Code, then the terminal), start a repository:</p>
+<pre><code class="language-bash">git init</code></pre>
+<p>Or in VS Code: the <strong>Source Control</strong> icon on the left (three dots joined by lines) → <strong>Initialize Repository</strong>. Same thing.</p>
+
+<h2 id="gitignore">3. .gitignore: files Git must never save</h2>
+<p>Some files must <strong>not</strong> go in Git:</p>
+<ul>
+  <li><code>node_modules/</code>: thousands of files that <code>npm install</code> can rebuild any time from <code>package.json</code>.</li>
+  <li><code>.env</code>: your passwords and secrets. On a public repo, anyone could read them.</li>
+  <li>log files.</li>
+</ul>
+<p>Make a file in the main folder called exactly <code>.gitignore</code> (dot at the start, no <code>.txt</code> at the end). Git looks for that exact name. Each line is a name or pattern to ignore:</p>
+<pre><code class="language-bash">node_modules/
+.env
+*.log</code></pre>
+<p><code>*</code> means “anything”, so <code>*.log</code> ignores every file ending in <code>.log</code>. A name ending in <code>/</code> means a folder and everything inside it.</p>
+<div class="callout warn"><span class="label">Make it BEFORE the first commit</span>
+<p>.gitignore only stops <em>new</em> files from being tracked. If you already committed <code>node_modules</code>, Git keeps tracking it until you tell it to stop:</p>
+<pre><code class="language-bash">git rm -r --cached node_modules    # stop tracking it (the folder stays on your disk)
+git commit -m "Stop tracking node_modules"</code></pre>
+<p>And if a secret was ever pushed, change that password: deleting the file later doesn't remove it from the history.</p></div>
+
+<div class="exercise">
+  <span class="ex-tag">Practice 0b.1</span>
+  <div class="blanks">
+<p>Fill in the .gitignore so it ignores the packages folder, the secrets file, and every file ending in <code>.log</code>:</p>
+<pre><code class="nohl"><input data-a="node_modules/|||node_modules|||/node_modules/|||/node_modules">
+<input data-a=".env|||/.env">
+<input data-a="*.log"></code></pre>
+  </div>
+</div>
+
+<div class="exercise">
+  <div class="quiz">
+    <p class="q">You named the file <code>gitignore</code> (no dot) and committed. What happens?</p>
+    <div class="options">
+      <button data-why="Git only reads a file named exactly .gitignore.">Git still ignores node_modules</button>
+      <button data-correct>Git ignores nothing, so node_modules and .env get committed</button>
+      <button data-why="Git doesn't complain about extra files; it just treats it as a normal file.">Git shows an error</button>
+    </div>
+    <div class="explain">Without the exact name, it's just a normal file. Rename it to <code>.gitignore</code>, then use <code>git rm -r --cached</code> on anything that was already committed.</div>
+  </div>
+</div>
+
+<h2 id="commit">4. Commit: save a snapshot</h2>
+<p><strong>In VS Code</strong> (easiest): open <strong>Source Control</strong>. Changed files are listed with a letter: <code>U</code> = untracked (new), <code>M</code> = modified, <code>D</code> = deleted.</p>
+<ol>
+  <li>Click <strong>+</strong> next to a file to <strong>stage</strong> it (or + on “Changes” to stage all).</li>
+  <li>Type a message in the box at the top.</li>
+  <li>Click <strong>✓ Commit</strong>.</li>
+</ol>
+<p><strong>In the terminal</strong>, the same three steps:</p>
+<pre><code class="language-bash">git status                         # what changed?
+git add .                          # stage everything (respecting .gitignore)
+git commit -m "Add login route"    # save the snapshot with a message
+git log --oneline                  # list your commits</code></pre>
+<p>Good commit messages say <em>what</em> the change does, in a few words: <code>Add users table</code>, <code>Fix 404 when trip is missing</code>. Not <code>stuff</code> or <code>update</code>.</p>
+<div class="callout tip"><span class="label">Commit small and often</span>
+<p>One commit per working step (“server starts”, “login works”, “add validation”) gives a history that shows how you built it, and an easy point to go back to when something breaks. One giant commit at the end shows nothing.</p></div>
+
+<div class="exercise">
+  <div class="quiz">
+    <p class="q">A file shows a <code>U</code> in Source Control. What does it mean?</p>
+    <div class="options">
+      <button data-why="Modified files show M.">It was changed since the last commit</button>
+      <button data-correct>It's new: Git isn't tracking it yet</button>
+      <button data-why="Ignored files don't appear in the list at all.">It's ignored</button>
+    </div>
+    <div class="explain">U = untracked. Stage it with + and commit it to start tracking it.</div>
+  </div>
+</div>
+
+<h2 id="push">5. Push to GitHub</h2>
+<p><strong>The VS Code way:</strong> in Source Control click <strong>Publish Branch</strong>, choose <strong>private</strong> or <strong>public</strong>, and sign in when asked. VS Code creates the repo on GitHub and uploads your commits.</p>
+<p><strong>The manual way:</strong> on github.com click <strong>+ → New repository</strong>. If your project already has commits, leave <em>Add README</em>, <em>.gitignore</em> and <em>license</em> all <strong>off</strong> (otherwise GitHub makes a commit you don't have, and the first push is refused). Then:</p>
+<pre><code class="language-bash">git branch -M main
+git remote add origin https://github.com/your-username/your-repo.git
+git push -u origin main</code></pre>
+<ul>
+  <li><code>remote add origin …</code>: save the GitHub address under the nickname <code>origin</code>. Already added one by mistake? Change it with <code>git remote set-url origin &lt;new address&gt;</code>.</li>
+  <li><code>-u</code> (only needed the first time): remember that <code>main</code> goes to <code>origin</code>, so afterwards the <strong>Sync / Push</strong> button in VS Code just works.</li>
+</ul>
+<div class="callout note"><span class="label">Private now, public later?</span>
+<p>Fine. Changing a repo from private to public (Settings → Danger Zone → Change visibility) keeps every commit, so people still see the full history. Just make sure no secret was ever committed before you make it public.</p></div>
+
+<h2 id="signin">6. When the push says no</h2>
+<table>
+  <thead><tr><th>Message</th><th>Usually means</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td><code>Password authentication is not supported</code></td><td>GitHub no longer accepts plain passwords, and Windows sent an old saved login</td><td>Open <strong>Credential Manager → Windows Credentials</strong>, remove the <code>git:https://github.com</code> entries (or run <code>cmdkey /delete:git:https://github.com</code>), push again, choose <strong>Sign in with your browser</strong></td></tr>
+    <tr><td><code>Repository not found</code></td><td>the address is wrong, the repo wasn't created yet, <strong>or</strong> you're signed in as an account that can't see this <em>private</em> repo</td><td>Check the address and that you clicked <em>Create repository</em>. If you have two GitHub accounts, put the right username in the address: <code>https://USERNAME@github.com/USERNAME/repo.git</code></td></tr>
+    <tr><td><code>Permission denied (403)</code></td><td>signed in, but as an account that isn't allowed to push here</td><td>same as above: sign in with the account that owns the repo</td></tr>
+    <tr><td><code>rejected … fetch first</code></td><td>GitHub has commits you don't have (e.g. a README made on the website)</td><td><code>git pull --rebase origin main</code>, then push again</td></tr>
+  </tbody>
+</table>
+<div class="callout tip"><span class="label">Read the sign-in page</span>
+<p>When the browser asks you to authorise <em>Git Credential Manager</em>, the page says which account it's for. If it's the wrong one, cancel, sign out of GitHub in the browser, sign in with the right account, and push again.</p></div>
+
+<h2 id="branches">7. Branches and pull requests</h2>
+<p>A branch lets you build a feature without touching <code>main</code>. When it works, you merge it back through a <strong>pull request</strong>, which shows every change in one place.</p>
+<pre><code class="language-bash">git checkout -b add-login          # make a new branch and switch to it
+# …write code, commit as usual…
+git push -u origin add-login       # upload the branch</code></pre>
+<p>Then on GitHub: a yellow banner offers <strong>Compare &amp; pull request</strong>. Write what the branch does, create the PR, look through the <em>Files changed</em> tab, and click <strong>Merge pull request</strong>. Back in VS Code, switch to <code>main</code> (the branch name in the bottom-left corner) and <strong>Sync</strong> to get the merged code.</p>
+<div class="exercise">
+  <div class="quiz">
+    <p class="q">You're on the branch <code>add-login</code> and commit. Does <code>main</code> change?</p>
+    <div class="options">
+      <button data-why="Commits only go on the branch you're on.">Yes, both branches get the commit</button>
+      <button data-correct>No, only add-login has it until you merge</button>
+    </div>
+    <div class="explain">That's the point of a branch: main stays safe until you merge the pull request.</div>
+  </div>
+</div>
+
+<h2 id="checklist">8. On your computer</h2>
+<div class="exercise">
+  <span class="ex-tag pc">On your computer</span>
+  <ul class="checklist" data-id="ch0b">
+    <li><code>git --version</code> prints a version</li>
+    <li>Set <code>user.name</code> and <code>user.email</code> (the GitHub email)</li>
+    <li>Made <code>.gitignore</code> with <code>node_modules/</code>, <code>.env</code> and <code>*.log</code>, before the first commit</li>
+    <li>Made a first commit from Source Control</li>
+    <li>Pushed to GitHub and can see the files on the website</li>
+    <li>Checked on GitHub that <code>node_modules</code> and <code>.env</code> are <strong>not</strong> there</li>
+    <li>Made a branch, pushed it, opened a pull request and merged it</li>
+  </ul>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
