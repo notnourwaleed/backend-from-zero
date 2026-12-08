@@ -59,6 +59,29 @@ app.listen(PORT, HOSTNAME, () =&gt; {     // 6. start listening for requests
   <li><code>app.listen</code> starts the server. The function runs once it's ready.</li>
 </ol>
 
+<h3>Wait: the browser does the GET, so why does the server write <code>app.get</code>?</h3>
+<p>Because <code>app.get</code> does <strong>not</strong> do a GET. There are two sides:</p>
+<table>
+  <thead><tr><th>Side</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Client</strong> (browser, Postman)</td><td><strong>sends</strong> the request: “GET me <code>/hello</code>, please”</td></tr>
+    <tr><td><strong>Server</strong> (your code)</td><td><strong>sets up rules in advance</strong>, then waits. <code>app.get('/hello', fn)</code> means “<em>when</em> a GET for <code>/hello</code> arrives, run <code>fn</code> to answer it”</td></tr>
+  </tbody>
+</table>
+<p>The <code>get</code> in <code>app.get</code> is a label: “this rule is for GET requests”. Like a shop's instruction to staff, “when someone asks for bread, give them bread”: the instruction doesn't fetch anything; it waits for a customer to ask. So your server file does two jobs: <strong>write the rules</strong> (<code>app.get</code>, <code>app.post</code>…) and <strong>start waiting</strong> (<code>app.listen</code>). The server never starts a conversation; it only answers.</p>
+<p>When a request arrives, Express goes down your rules from top to bottom and runs the <strong>first one whose method and path both match</strong>. No match → it answers <code>404 Cannot GET /something</code> by itself.</p>
+
+<h3>How does <code>res</code> know it means “reply”?</h3>
+<p>The names don't matter; the <strong>order</strong> does. When a request matches, Express calls your function and hands it two things, always in this order: first an object describing the <strong>request</strong> that came in, second an object with tools to send the <strong>response</strong>. <code>req</code> and <code>res</code> are just the usual short names. This works the same:</p>
+<pre><code class="language-javascript">app.get('/hello', (question, answer) =&gt; {
+  answer.status(200).json({ message: 'Hello world' });   // the 2nd one is always the response tools
+});</code></pre>
+<ul>
+  <li>If you don't need anything from the request, you still write <code>req</code> first: it holds the first slot so <code>res</code> can be second.</li>
+  <li><code>req</code> doesn't ask the client for anything. It's the message that <strong>already arrived</strong>, unpacked: <code>req.params</code>, <code>req.query</code>, <code>req.body</code>, <code>req.cookies</code> (Chapter 2 lists them all).</li>
+  <li><code>res.status(200)</code> sets the status number, <code>.json({...})</code> sends the body. <strong>One request gets exactly one response.</strong></li>
+</ul>
+
 <h3>Run it</h3>
 <pre><code class="language-bash">node server.js</code></pre>
 <p>You see <code>Server is running at http://127.0.0.1:3000</code> and the terminal seems “stuck”. That's correct! The server is waiting for requests. Open your browser at <strong>http://127.0.0.1:3000/hello</strong> and you'll see the JSON.</p>
@@ -185,6 +208,7 @@ app.listen(3000, '127.0.0.1', () => {
 
 <h2 id="get-one">Read one user: GET /users/:id</h2>
 <p>The <code>:id</code> in the path is a <strong>route parameter</strong> — a placeholder. For <code>GET /users/2</code>, Express puts <code>"2"</code> in <code>req.params.id</code>.</p>
+<p><strong>One route covers every id.</strong> You don't write a route (or a file) per user: <code>/users/:id</code> is a rule with a blank in it, like a form field. <code>/users/1</code>, <code>/users/5</code> and <code>/users/9999</code> all match it, each with a different value in <code>req.params.id</code>. Your code then <em>looks that id up</em> (in the array now, in MySQL later). That's also why the id can't be used as a <em>position</em> in the list: id 5 is “the user whose id is 5”, not “the 5th user” (Chapter 1, section 6).</p>
 <p>Remember Chapter 1: <code>"2"</code> is text! Turn it into a number with <code>Number(req.params.id)</code> before comparing with <code>===</code>.</p>
 <div class="callout danger"><span class="label">Always return when you answer early</span>
 <pre><code class="language-javascript">if (users[i].id === id) {
@@ -272,7 +296,7 @@ app.listen(3000, '127.0.0.1', () => {
 <ol>
   <li>Take the fields out with destructuring: <code>const { username, password, role } = req.body;</code></li>
   <li><strong>Validate</strong>: if anything is missing → <code>400</code> and stop (<code>return</code>).</li>
-  <li>Make the new object (with a new id) and <code>push</code> it.</li>
+  <li>Make the new object (with a new id) and <code>push</code> it. (Here we use <code>users.length + 1</code> to keep it short. Chapter 1's challenge showed why that breaks after a delete; MySQL will make the ids for you in Chapter 5.)</li>
   <li>Answer <code>201</code> with the new user.</li>
 </ol>
 

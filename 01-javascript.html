@@ -158,9 +158,49 @@ if (age >= 18) {
 }</code></pre>
 <p>You'll write this in every server to check that the user sent all the fields.</p>
 
+<h3><code>!</code> and <code>||</code> in plain words</h3>
+<p><code>!</code> means <strong>not</strong>. It flips true and false. On a value, <code>!x</code> asks “is x missing?”:</p>
+<pre><code class="language-javascript">console.log(!"sara");      // false  → "sara" is there, so it is NOT missing
+console.log(!"");          // true   → empty text counts as missing
+console.log(!undefined);   // true   → nothing at all counts as missing</code></pre>
+<p><code>||</code> means <strong>or</strong>. The whole thing is true if <em>at least one</em> side is true:</p>
+<pre><code class="language-javascript">console.log(false || false);   // false  → neither side is true
+console.log(true  || false);   // true
+console.log(false || true);    // true</code></pre>
+<p>Put together, <code>!email || !password</code> reads: “email is missing <strong>or</strong> password is missing”.</p>
+
+<div class="callout note"><span class="label">Quick preview: functions and return</span>
+<p>The next exercise needs a <strong>function</strong>. They're explained properly in <a href="#functions">section 7</a>; for now you only need this much:</p>
+<pre><code class="language-javascript">function greet(name) {      // a mini machine called greet. You give it a name…
+  return "Hi " + name;      // …and "return" hands an answer back, and STOPS the function
+}
+console.log(greet("sara")); // Hi sara</code></pre>
+<p>If you call a function and leave a value out, like <code>greet()</code>, that value is <code>undefined</code> inside the function.</p></div>
+
+<p>Here is a finished example of the kind of function the exercise wants. Read it line by line first:</p>
+<pre><code class="language-javascript">function checkEmail(email) {
+  if (!email) {                       // if email is missing…
+    return "Please type your email";  // …give back this message and stop here
+  }
+  return "OK";                        // we only reach this line if email was there
+}
+
+console.log(checkEmail("sara@mail.com"));  // OK
+console.log(checkEmail(""));               // Please type your email
+console.log(checkEmail());                 // Please type your email  (nothing given = undefined)</code></pre>
+
 <div class="exercise">
   <span class="ex-tag">Practice 1.3</span>
   <h4>Check the fields</h4>
+  <p>Same idea as <code>checkEmail</code> above, but with <strong>two</strong> boxes. A login form must have both a username and a password. Write the function so it answers:</p>
+  <table>
+    <thead><tr><th>Call</th><th>What's missing</th><th>Should return</th></tr></thead>
+    <tbody>
+      <tr><td><code>checkFields("sara", "1234")</code></td><td>nothing</td><td><code>"OK"</code></td></tr>
+      <tr><td><code>checkFields("", "1234")</code></td><td>username (empty text)</td><td><code>"Please fill all fields"</code></td></tr>
+      <tr><td><code>checkFields("sara")</code></td><td>password (not given, so <code>undefined</code>)</td><td><code>"Please fill all fields"</code></td></tr>
+    </tbody>
+  </table>
   <div class="runner" id="ex-ifelse">
 <textarea data-file="main.js">
 // Write the function checkFields(username, password):
@@ -194,8 +234,9 @@ console.log(checkFields("", "1234"));
 console.log(checkFields("sara"));
 </script>
   </div>
-  <details class="hint"><summary>Hint 1</summary><div>“username is missing” is <code>!username</code>. “or” is <code>||</code>.</div></details>
-  <details class="hint"><summary>Hint 2</summary><div>Inside the function: <code>if (!username || !password) { return ...; }</code> and after the if, <code>return "OK";</code></div></details>
+  <details class="hint"><summary>Hint 1</summary><div>Copy the shape of <code>checkEmail</code>: one <code>if</code> with a <code>return</code> inside, then <code>return "OK";</code> after it. Only the condition in the <code>if ( … )</code> changes.</div></details>
+  <details class="hint"><summary>Hint 2</summary><div>“username is missing” is <code>!username</code>. “or” is <code>||</code>. So the condition is “username is missing <em>or</em> password is missing”.</div></details>
+  <details class="hint"><summary>Hint 3</summary><div>Inside the function: <code>if (!username || !password) { return ...; }</code> and after the if, <code>return "OK";</code></div></details>
 </div>
 
 <h2 id="objects">5. Objects: one thing with many details</h2>
@@ -267,9 +308,27 @@ for (const user of users) {
   console.log(user.username);
 }</code></pre>
 
+<h3>Searching a list inside a function</h3>
+<p>A very common job: go through a list and give back the first item that matches. Remember from section 4: <code>return</code> hands back an answer and <strong>stops the function straight away</strong>, even in the middle of a loop. So if the loop finishes without returning, nothing matched:</p>
+<pre><code class="language-javascript">const fruits = ["apple", "banana", "cherry"];
+
+function findFruit(letter) {
+  for (const fruit of fruits) {         // look at each fruit in turn
+    if (fruit[0] === letter) {          // does it start with that letter?
+      return fruit;                     // yes → give it back, and stop here
+    }
+  }
+  return null;                          // the loop ended: nothing matched
+}
+
+console.log(findFruit("b"));   // banana
+console.log(findFruit("z"));   // null</code></pre>
+<p><code>null</code> means “nothing, on purpose”. It's how you say “not found”.</p>
+
 <div class="exercise">
   <span class="ex-tag">Practice 1.5</span>
   <h4>Find a user by id (you'll use exactly this in Chapter 3)</h4>
+  <p>Same shape as <code>findFruit</code>, but each item is a user object, and you compare <code>user.id</code> with the <code>id</code> you were given.</p>
   <div class="runner" id="ex-find">
 <textarea data-file="main.js">
 const users = [
@@ -318,17 +377,39 @@ console.log(findUserById(9));
   <details class="hint"><summary>Hint 2 (the classic mistake)</summary><div>Don't put <code>return null</code> inside the loop! Then the loop stops after checking only the first user. Put it <strong>after</strong> the loop's closing <code>}</code>.</div></details>
 </div>
 
-<h3>Useful array methods</h3>
-<p>Arrays have built-in helpers that do the loop for you. Each one takes a <strong>function</strong> that runs for every item:</p>
+<h3>Useful array methods: loops you don't have to write</h3>
+<p>Some loops are so common that arrays have them built in. Take “keep only the admins”. With a loop you'd write:</p>
+<pre><code class="language-javascript">const admins = [];                       // an empty list to fill
+for (const user of users) {              // look at each user
+  if (user.role === 'admin') {           // is this one an admin?
+    admins.push(user);                   // yes → add them to the new list
+  }
+}</code></pre>
+<p><code>filter</code> does exactly that loop for you. You only give it the <strong>question</strong> to ask about each item:</p>
+<pre><code class="language-javascript">const admins = users.filter(user =&gt; user.role === 'admin');</code></pre>
+<p>Read <code>user =&gt; user.role === 'admin'</code> as: “for each <code>user</code>, the answer is <code>user.role === 'admin'</code>”. It's a tiny function written the short way (an <strong>arrow function</strong>, explained fully in <a href="#functions">section 7</a>): the name before <code>=&gt;</code> is the item, and what comes after is the answer. <code>filter</code> keeps every item whose answer is <code>true</code>.</p>
+<p><code>map</code> is the other common one: instead of keeping some items, it <strong>changes every item</strong> into something else. The loop version and the short version:</p>
+<pre><code class="language-javascript">// loop version
+const names = [];
+for (const user of users) {
+  names.push(user.username);            // keep only the username of each user
+}
+
+// map version: same result
+const names = users.map(user =&gt; user.username);   // ['sara', 'omar', 'lina']</code></pre>
+<p>The whole family, on a list of numbers:</p>
 <pre><code class="language-javascript">const nums = [5, 12, 8];
-nums.find(n =&gt; n &gt; 6);        // 12           first item that matches
-nums.filter(n =&gt; n &gt; 6);      // [12, 8]      ALL items that match
-nums.map(n =&gt; n * 2);         // [10, 24, 16] change every item
-nums.findIndex(n =&gt; n === 8); // 2            position of the match (-1 if none)
+nums.find(n =&gt; n &gt; 6);        // 12           the FIRST item where the answer is true
+nums.filter(n =&gt; n &gt; 6);      // [12, 8]      ALL items where the answer is true
+nums.map(n =&gt; n * 2);         // [10, 24, 16] every item, changed
+nums.findIndex(n =&gt; n === 8); // 2            the POSITION of the first match (-1 if none)
 nums.splice(1, 1);            // removes 1 item at position 1 → nums is now [5, 8]</code></pre>
+<div class="callout note"><span class="label">Note</span>
+<p><code>filter</code> and <code>map</code> give you a <strong>new</strong> list and don't touch the old one. <code>find</code> gives you one item (or <code>undefined</code>), not a list.</p></div>
 
 <div class="exercise">
   <span class="ex-tag">Practice 1.6</span>
+  <p>Write each one as <strong>one line</strong>, the way the examples above do. The names must be exactly <code>admins</code> and <code>usernames</code>, because the last two lines print them.</p>
   <div class="runner" id="ex-filtermap">
 <textarea data-file="main.js">
 const users = [
@@ -338,6 +419,7 @@ const users = [
 ];
 
 // TODO 1: make admins = only the users whose role is 'admin' (use filter)
+//         → [ sara's object, lina's object ]
 
 // TODO 2: make usernames = an array with only the usernames (use map)
 //         → ['sara', 'omar', 'lina']
@@ -363,6 +445,8 @@ console.log(admins);
 console.log(usernames);
 </script>
   </div>
+  <details class="hint"><summary>Hint 1</summary><div>Start with <code>const admins = users.filter(user =&gt; … );</code>. In place of the <code>…</code>, put the question “is this user's role 'admin'?”.</div></details>
+  <details class="hint"><summary>Hint 2</summary><div>For usernames: <code>const usernames = users.map(user =&gt; … );</code>, where the <code>…</code> is the part of each user you want to keep.</div></details>
 </div>
 
 <h2 id="functions">7. Functions (and functions as values)</h2>
@@ -389,6 +473,36 @@ console.log(addTax(100)); // 114</code></pre>
 });
 // You're NOT running the arrow function now.
 // You're saying: "Express, when someone visits /hello, run THIS function."</code></pre>
+
+<p>Three small ideas make this work. Take them one at a time.</p>
+
+<h3>Idea 1: <code>sayHi</code> vs <code>sayHi()</code></h3>
+<p>The brackets are what <strong>run</strong> a function. Without them, you're just talking <em>about</em> the function, like holding a recipe card without cooking it:</p>
+<pre><code class="language-javascript">const sayHi = () =&gt; "Hi!";     // an arrow function with NO inputs: empty ( )
+
+console.log(sayHi());   // Hi!                  ← brackets: run it, print the answer
+console.log(sayHi);     // [Function: sayHi]    ← no brackets: the function itself, not run</code></pre>
+
+<h3>Idea 2: handing a function to another function</h3>
+<p>A function can be an <strong>input</strong> to another function, just like a number or text can. Here <code>runIt</code> receives a function and runs it:</p>
+<pre><code class="language-javascript">function runIt(job) {        // job will be a function
+  return job();              // run it (brackets!) and give back its answer
+}
+
+console.log(runIt(() =&gt; "Hi!"));     // Hi!
+//                ^^^^^^^^^^^^ the whole arrow function is the input, written right there</code></pre>
+
+<h3>Idea 3: an object as a list of labelled boxes, with <code>[ ]</code></h3>
+<p>You know <code>user.name</code> from section 5. There's a second way to reach a key: <code>user['name']</code>. You need the bracket way when the key has odd characters like <code>/</code>, or when the key's name is inside a variable:</p>
+<pre><code class="language-javascript">const sounds = {};                    // an empty object: no boxes yet
+
+sounds['/front'] = () =&gt; "ding";      // make a box called '/front', and put a FUNCTION in it
+sounds['/back']  = () =&gt; "buzz";
+
+console.log(sounds['/front']());      // ding  ← get the function out of the box, then () runs it</code></pre>
+
+<div class="callout note"><span class="label">What the exercise is about</span>
+<p>Practice 1.7 builds a mini Express with exactly those three ideas. <code>addRoute(path, handler)</code> takes a path and a function, and stores the function in the <code>routes</code> object under that path (Idea 3). Your job is only to <strong>call</strong> <code>addRoute</code> twice, each time handing it a path and an arrow function (Idea 2). The last two lines then take each function back out and run it (Idea 1), the way Express runs your route when a visitor arrives.</p></div>
 
 <div class="exercise">
   <span class="ex-tag">Practice 1.7</span>
@@ -434,7 +548,9 @@ console.log(routes['/hello']());
 console.log(routes['/double'](21));
 </script>
   </div>
-  <details class="hint"><summary>Hint</summary><div><code>addRoute('/hello', () =&gt; { return "Hi!"; });</code> — the second argument is the whole arrow function.</div></details>
+  <details class="hint"><summary>Hint 1</summary><div>A call to <code>addRoute</code> looks like <code>addRoute( the path , the function );</code>. The path is text in quotes.</div></details>
+  <details class="hint"><summary>Hint 2</summary><div>The function for <code>/hello</code> takes no inputs, so it starts with <code>() =&gt;</code>. Look at <code>runIt(() =&gt; "Hi!")</code> above.</div></details>
+  <details class="hint"><summary>Hint 3</summary><div><code>addRoute('/hello', () =&gt; { return "Hi!"; });</code> — the second argument is the whole arrow function. For <code>/double</code>, the function takes <code>n</code>.</div></details>
 </div>
 
 <h2 id="destructuring">8. Destructuring: unpacking values</h2>
@@ -502,6 +618,20 @@ console.log(title, cost, id, rows);
 <p><code>a || b</code> gives <code>a</code> if it's truthy, otherwise <code>b</code>. Perfect for “use the new value if they sent one, else keep the old one”:</p>
 <pre><code class="language-javascript">const newName = undefined;  // the user didn't send a new name
 const finalName = newName || "sara";  // → "sara"</code></pre>
+<p>Read <code>a || b</code> as “<strong>a, or if a is missing, b</strong>”. A few more:</p>
+<pre><code class="language-javascript">console.log("omar" || "sara");      // omar   ← the first one is there, so it wins
+console.log(undefined || "sara");   // sara   ← the first one is missing, so you get the second
+console.log("" || "sara");          // sara   ← empty text counts as missing too</code></pre>
+<p>Now the real use. Someone wants to change only their email. They send <code>{ email: 'new@mail.com' }</code> and nothing else. You build the updated user key by key: “the new value <em>or</em> the old one”:</p>
+<pre><code class="language-javascript">const oldUser = { username: 'sara', email: 'sara@mail.com' };
+const body = { email: 'new@mail.com' };             // only the email was sent
+
+const updated = {
+  username: body.username || oldUser.username,      // body.username is undefined → keep 'sara'
+  email: body.email || oldUser.email                 // body.email is there → 'new@mail.com'
+};
+console.log(updated);   // { username: 'sara', email: 'new@mail.com' }</code></pre>
+<p>Practice 1.9 is exactly this, with one more key.</p>
 
 <div class="exercise">
   <span class="ex-tag">Practice 1.9</span>
@@ -546,6 +676,22 @@ console.log(updated);
 }
 console.log("The program keeps running!");</code></pre>
 <p>You can also <strong>throw</strong> your own errors: <code>throw new Error("Something bad")</code>.</p>
+<p><code>throw</code> means “stop right here, something is wrong”. The function stops on that line, and the error flies up to the nearest <code>catch</code>. Inside <code>catch (error)</code>, <code>error.message</code> is the text you gave it:</p>
+<pre><code class="language-javascript">function checkAge(age) {
+  if (age &lt; 0) {
+    throw new Error('Age cannot be negative');   // stop, and send this error up
+  }
+  return 'OK';
+}
+
+let result = 'nothing yet';        // let, because we'll change it below
+try {
+  result = checkAge(-5);           // this throws, so result is NOT changed here…
+} catch (error) {
+  result = error.message;          // …we land here instead
+}
+console.log(result);               // Age cannot be negative</code></pre>
+<p>Practice 1.10 is the same pattern with <code>divide</code>.</p>
 
 <div class="exercise">
   <span class="ex-tag">Practice 1.10</span>
@@ -591,6 +737,23 @@ console.log(message);
 </div>
 
 <h2 id="challenge">Chapter challenge: a tiny in-memory database</h2>
+<p>The challenge needs two array tools from section 6, so here they are once more, slowly. <code>findIndex</code> gives you the <strong>position</strong> of the first match, or <code>-1</code> if nothing matched. <code>splice(position, 1)</code> removes 1 item at that position:</p>
+<pre><code class="language-javascript">const fruits = ['apple', 'banana', 'cherry'];
+
+const pos = fruits.findIndex(f =&gt; f === 'banana');   // 1   (positions start at 0)
+fruits.splice(pos, 1);                                // remove 1 item at position 1
+console.log(fruits);                                  // ['apple', 'cherry']
+
+console.log(fruits.findIndex(f =&gt; f === 'kiwi'));     // -1  ← not found</code></pre>
+<p>And finding the biggest number in a list with a loop: start low, and replace it every time you see something bigger:</p>
+<pre><code class="language-javascript">const prices = [40, 95, 12];
+let highest = 0;
+for (const price of prices) {
+  if (price &gt; highest) {
+    highest = price;      // found a bigger one, so remember it
+  }
+}
+console.log(highest);     // 95</code></pre>
 <div class="exercise">
   <span class="ex-tag">Challenge 1.11</span>
   <p>This is basically what your first server will do (Chapter 3), just without the server part. Write <code>addUser</code> and <code>deleteUser</code>.</p>

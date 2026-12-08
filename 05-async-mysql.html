@@ -18,6 +18,9 @@
 <h1>Async &amp; MySQL: saving data for real</h1>
 <p class="lead">The array “database” forgets everything on restart. Now you connect to MySQL. But a database takes time to answer — so first you need to understand <code>async</code> and <code>await</code>.</p>
 
+<div class="callout tip"><span class="label">New to waiting, promises and async?</span>
+<p>This chapter goes quickly through <code>async</code> / <code>await</code>. If it feels like too much at once, do <a href="05b-promises.html"><strong>Chapter 5b: Promises step by step</strong></a> first. It builds the same ideas slowly, one small exercise at a time, and then come back here.</p></div>
+
 <h2 id="async">Why “async”?</h2>
 <div class="callout analogy"><span class="label">Ordering food</span>
 <p>When you order food, you don't stand frozen at the door until it arrives. You get a <strong>promise</strong>: “your food will come”. Meanwhile you can do other things. When it arrives, you continue.</p>
@@ -181,6 +184,13 @@ const createTripTable = `CREATE TABLE IF NOT EXISTS TRIPS (
 module.exports = { db, createTripTable };</code></pre>
 <p>A <strong>pool</strong> is a group of ready connections to the database, like a taxi rank: when your code needs to talk to MySQL, it takes a free “taxi” and gives it back afterwards. You don't need to manage it — just use <code>db.query(...)</code>.</p>
 <p>The <code>CREATE TABLE</code> text is SQL. You'll learn it properly in Chapter 6. For now: it describes the table's columns, and <code>IF NOT EXISTS</code> means “only create it the first time”.</p>
+<div class="callout note"><span class="label">The only SQL you need for this chapter</span>
+<p>SQL is the language you use to talk to MySQL. Chapter 6 teaches it properly; the exercises below only use these four sentences, and they read almost like English:</p>
+<pre><code class="language-sql">SELECT * FROM TRIPS;                                   -- give me every row (* = all columns) of TRIPS
+SELECT * FROM TRIPS WHERE ID = 2;                      -- only the row(s) where ID is 2
+INSERT INTO TRIPS (DESTINATION, COUNTRY, COST) VALUES ('Rome', 'Italy', 950);   -- add a row
+DELETE FROM TRIPS WHERE ID = 2;                        -- remove the row(s) where ID is 2</code></pre>
+<p>In your code, the values from the user go in as <code>?</code> instead of being typed in, like <code>WHERE ID = ?</code>, with the real value in a list next to it. The next section shows how.</p></div>
 
 <h3>server.js: create tables, then start</h3>
 <div class="file-label">server.js</div>

@@ -80,6 +80,43 @@
   </tbody>
 </table>
 
+<h3>What a request really looks like</h3>
+<p>A request is just <strong>text</strong> sent over the internet, a bit like an email. This is a real one, exactly as it travels:</p>
+<pre><code class="nohl">PATCH /users/5?lang=en HTTP/1.1     ← request line
+Host: localhost:3000                ← header
+Content-Type: application/json      ← header
+Cookie: token=eyJhbGci...           ← header
+                                    ← empty line: headers end here
+{ "email": "new@mail.com" }         ← body</code></pre>
+<p>Three parts, in this order: the <strong>request line</strong> (method, path with any query, version), the <strong>headers</strong> (one <code>Name: value</code> per line), and the <strong>body</strong> (the data; not every request has one).</p>
+<ul>
+  <li>The <strong>request line</strong> is like an email's subject: what you want done (<code>PATCH</code> = change) and to which thing (<code>/users/5</code>). The <code>HTTP/1.1</code> part is the version of the rules; you can ignore it.</li>
+  <li><code>Host</code> is the <strong>destination</strong>: which website the request is for. Where it came <em>from</em> isn't written in a header; the server sees that from the connection (the IP address).</li>
+  <li>The <strong>method has its own spot</strong>: it's the very first word, not a header and not in the body.</li>
+  <li>The same path can mean different things with different methods: <code>GET /users/5</code> reads user 5, <code>PATCH /users/5</code> changes it, <code>DELETE /users/5</code> removes it. GET and DELETE usually have no body; POST, PUT and PATCH carry the new data in the body.</li>
+</ul>
+
+<h3>Where the sender's data can be, and how Express gives it to you</h3>
+<p>Everything the sender wants to tell you is already <strong>inside that one message</strong>. There's no back-and-forth: the server can't stop halfway and ask for more. Express unpacks the message into an object called <code>req</code> (the request), and each part has its own name:</p>
+<table>
+  <thead><tr><th>Where in the message</th><th>Example</th><th>You read it with</th></tr></thead>
+  <tbody>
+    <tr><td>A named part of the <strong>path</strong></td><td><code>/users/5</code> with the route <code>/users/:id</code></td><td><code>req.params.id</code> → <code>"5"</code></td></tr>
+    <tr><td>The <strong>query</strong>: after the <code>?</code></td><td><code>/search?name=sara&amp;sort=new</code></td><td><code>req.query.name</code> → <code>"sara"</code></td></tr>
+    <tr><td>The <strong>body</strong></td><td><code>{ "email": "new@mail.com" }</code></td><td><code>req.body.email</code></td></tr>
+    <tr><td>The <strong>cookies</strong> (a header)</td><td><code>Cookie: token=abc</code></td><td><code>req.cookies.token</code></td></tr>
+    <tr><td>Any <strong>header</strong></td><td><code>User-Agent: Chrome</code></td><td><code>req.headers['user-agent']</code></td></tr>
+  </tbody>
+</table>
+<p>The <strong>path</strong> says <em>where</em> (which thing). The <strong>query</strong> adds instructions about what you want from there, usually for searching, filtering and sorting: <code>/trips?country=Italy&amp;sort=cost</code> means “the trips, only Italian ones, cheapest first”.</p>
+<div class="callout note"><span class="label">What's a cookie, exactly?</span>
+<p>A tiny piece of text (<code>name=value</code>) that a website asks your browser to keep. The server sends <code>Set-Cookie: token=abc</code> in a response; the browser saves it in its own files, labelled with that website, and from then on adds <code>Cookie: token=abc</code> to every request to that site. It's like a cloakroom ticket: the ticket is tiny, and the real things (your account, your orders) are kept by the server in its database. You can see a site's cookies in Chrome: <kbd>F12</kbd> → <strong>Application</strong> → <strong>Cookies</strong>.</p></div>
+<div class="callout warn"><span class="label">The sender controls all of it</span>
+<p>With Postman, anyone can type any path, query, body, header or even cookie. So read what the user sends, but <strong>never trust it to decide who they are or what they may do</strong>. A request to <code>/admin-data?role=admin</code> doesn't make anyone an admin. Chapter 8b shows the safe way: a login token your server signed itself.</p></div>
+
+<h3>The address bar always sends GET</h3>
+<p>When you type <code>localhost:3000/users</code> in the browser and press Enter, the browser sends <code>GET /users</code>. With nothing after the port (<code>localhost:3000</code>), the path is <code>/</code>, the “home” path. The address bar can <strong>only</strong> send GET, so to try POST, PUT, PATCH or DELETE you need <strong>Postman</strong> (or a form or JavaScript on a page).</p>
+
 <h3>The parts of a URL</h3>
 <div class="url-anatomy"><span class="u1" data-l="protocol">http://</span><span class="u2" data-l="host (which computer)">localhost</span><span class="u1">:</span><span class="u3" data-l="port (which door)">5000</span><span class="u4" data-l="path">/users</span><span class="u5" data-l="route parameter">/3</span><span class="u6" data-l="query string (?key=value)">?sort=name</span></div>
 <ul>
@@ -153,6 +190,16 @@ The query string is:      <input data-a="country=Italy|||?country=Italy"></code>
 </table>
 <div class="callout tip"><span class="label">Easy way to remember</span>
 <p><strong>2xx</strong> = “yes, done” · <strong>4xx</strong> = “<em>you</em> (the client) made a mistake” · <strong>5xx</strong> = “<em>I</em> (the server) made a mistake”.</p></div>
+<h3>What a response really looks like</h3>
+<p>Just like a request, a response is text with three parts. The first line is the <strong>status line</strong>:</p>
+<pre><code class="nohl">HTTP/1.1 404 Not Found              ← status line: the code + its name
+Content-Type: application/json      ← header
+                                    ← empty line
+{ "message": "User not found" }     ← body</code></pre>
+<h3>Why a number, and not just the text “not found”?</h3>
+<p>The text in the body is for <strong>people</strong>. The number is for <strong>programs</strong>: the website's own JavaScript, Postman, the browser, search engines, tests. Programs don't read sentences; they check the number. If you send the words “page not found” with status <code>200</code>, every program thinks it <em>worked</em>: the website tries to show your error as if it were real data. So always send both:</p>
+<pre><code class="language-javascript">res.status(404).json({ message: 'User not found' });   // the number for programs, the message for people</code></pre>
+
 
 <div class="exercise">
   <span class="ex-tag">Practice 2.3 — status code game</span>

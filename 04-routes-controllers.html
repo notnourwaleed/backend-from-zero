@@ -144,6 +144,18 @@ app.use('/users', userRouter);   // every route in userRouter now starts with /u
 
 module.exports = { app };</code></pre>
 <p>Final URL = the <strong>prefix in <code>app.use</code></strong> + <strong>the path in the router</strong>: <code>'/users'</code> + <code>'/:id'</code> = <code>/users/:id</code>.</p>
+<h3>Questions people always ask here</h3>
+<p><strong>How does the router know about <code>/users</code>?</strong> It doesn't. The router file only holds the <em>second half</em> of each path. The <code>/users</code> part is added in <code>index.js</code>, in the <code>app.use('/users', userRouter)</code> line. That's also why you must <strong>not</strong> write <code>/users</code> inside the router too: <code>'/users'</code> + <code>'/users/:id'</code> would become <code>/users/users/:id</code>. Writing the prefix once has a bonus: rename it to <code>/members</code> in one line, and every route follows.</p>
+<p><strong>Is the router replacing <code>app</code>?</strong> No. A router is a <strong>mini-app</strong>: it has the same <code>.get</code>, <code>.post</code>, <code>.put</code>, <code>.delete</code>, <code>.use</code> as <code>app</code>, but it can't run on its own (no <code>listen</code>, no port). <code>app</code> is still the main one. The router file says <code>userRouter.get</code> simply because <code>app</code> doesn't exist in that file.</p>
+<p><strong>What is <code>userRouter</code> in <code>app.use('/users', userRouter)</code>?</strong> Not a placeholder: it's the actual router object, full of routes, that <code>userRoutes.js</code> handed out with <code>module.exports</code> and <code>index.js</code> received with <code>require</code>. Read the line as “every request starting with <code>/users</code>, send it to this router”.</p>
+<div class="callout analogy"><span class="label">Front desk and departments</span>
+<p><code>app</code> is the front desk of a company. Each router is a department with its own staff and rules: Users, Trips, Auth. The front desk doesn't handle anything itself: it reads where each visitor wants to go, and <code>app.use</code> is the sign saying which department to send them to.</p></div>
+<pre><code class="nohl">app  (index.js: the whole server)
+ ├── app.use('/users', userRouter)   → routes/userRoutes.js handles everything starting with /users
+ ├── app.use('/trips', tripRouter)   → routes/tripRoutes.js handles everything starting with /trips
+ └── app.use('/auth',  authRouter)   → routes/authRoutes.js handles everything starting with /auth</code></pre>
+<p>Following one request, <code>GET /trips/7</code>: <code>app</code> checks its <code>app.use</code> lines top to bottom → <code>/trips</code> matches → the request goes to <code>tripRouter</code>, which now sees just <code>/7</code> → <code>tripRouter.get('/:id', …)</code> matches with <code>req.params.id = "7"</code> → that function answers.</p>
+<p><strong>Is each path a file?</strong> No. On a plain website (like this one), each page is a file. In an Express API, a path is a <strong>rule in your code</strong>: one file holds many routes, grouped by topic, and one rule like <code>/:id</code> covers millions of possible paths.</p>
 <p>Notice: in the routes file we pass the function's <strong>name</strong> — <code>retrieveAllUsers</code>, no <code>()</code>. We're handing the function to Express to call later, not calling it now (remember Practice 1.7).</p>
 
 <div class="exercise">
